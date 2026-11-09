@@ -1,0 +1,571 @@
+/* Dashboard für die Geschäftsführung. Farben und Schrift wie im Cockpit Lab (tokens.css). */
+
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  max-width: 1280px;
+  margin-inline: auto;
+}
+
+.kopf {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.titel {
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+
+.leise {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.abstand {
+  flex: 1;
+}
+
+.vorschau {
+  padding: 0.6rem 0.9rem;
+  border: 1px dashed var(--warn);
+  border-radius: var(--radius-sm);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
+.leer {
+  max-width: 560px;
+  margin: 4rem auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+
+/* Fortschritt */
+
+.schritte {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.schritt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  min-width: 0;
+  transition: border-color var(--dur-kurz) var(--ease), background var(--dur-kurz) var(--ease);
+}
+
+.schrittNr {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.schrittTitel {
+  font-weight: 650;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.schrittStatus {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.schritt[data-status='laeuft'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.schritt[data-status='laeuft'] .schrittNr {
+  border-color: var(--accent);
+  color: var(--accent);
+  animation: puls 1.2s ease-in-out infinite;
+}
+
+.schritt[data-status='fertig'] {
+  border-color: var(--korrekt);
+  background: var(--korrekt-bg);
+}
+
+.schritt[data-status='fertig'] .schrittNr {
+  border-color: var(--korrekt);
+  background: var(--korrekt);
+  color: #08140e;
+}
+
+.schritt[data-status='fertig'] .schrittStatus {
+  color: var(--korrekt);
+}
+
+.schritt[data-status='fehler'] {
+  border-color: var(--inversion-strong);
+  background: var(--inversion-bg);
+}
+
+.schritt[data-status='fehler'] .schrittNr {
+  border-color: var(--inversion-strong);
+  background: var(--inversion-strong);
+  color: #fff;
+}
+
+.schritt[data-status='fehler'] .schrittStatus {
+  color: var(--inversion);
+}
+
+.schritt[data-status='uebersprungen'] {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.schritt[data-wartet='true'] {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+}
+
+.schritt[data-wartet='true'] .schrittNr {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.schritt[data-wartet='true'] .schrittStatus {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+@keyframes puls {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+}
+
+@media (max-width: 1000px) {
+  .schritte {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Meldungen */
+
+.fehler {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--inversion-strong);
+  border-radius: var(--radius-sm);
+  background: var(--inversion-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.info {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.sendeFehler {
+  color: var(--inversion);
+}
+
+/* Spalten */
+
+.spalten {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .spalten {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.links,
+.rechts {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.block {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.blockTitel {
+  font-size: 1.05rem;
+  margin-bottom: 0.55rem;
+}
+
+.block .blockTitel {
+  margin-bottom: 0;
+}
+
+.unterTitel {
+  font-size: 0.95rem;
+  margin-top: 0.4rem;
+}
+
+/* Tabellen */
+
+.tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabelle th,
+.tabelle td {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 500;
+}
+
+.tabelle thead th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tabelle tbody th {
+  font-weight: 600;
+}
+
+.marke {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--warn);
+  border-radius: 99px;
+  color: var(--warn);
+  font-size: 0.74rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.bewertung,
+.entscheidung {
+  display: inline-block;
+  padding: 0.05rem 0.55rem;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  border: 1px solid var(--border);
+}
+
+.bewertung[data-bewertung='erfuellt'],
+.entscheidung[data-entscheidung='bestaetigt'] {
+  color: var(--korrekt);
+  border-color: var(--korrekt);
+}
+
+.bewertung[data-bewertung='verletzt'] {
+  color: var(--inversion);
+  border-color: var(--inversion-strong);
+}
+
+.bewertung[data-bewertung='unklar'],
+.entscheidung[data-entscheidung='verworfen'] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.gesamt {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* Screenshot mit Markierung */
+
+.bild {
+  position: relative;
+  line-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.bild img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.markierung {
+  position: absolute;
+  border: 3px solid var(--warn);
+  border-radius: 6px;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+/* Befunde */
+
+.befunde {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.befund {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left-width: 5px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.befund[data-risiko='kritisch'] {
+  border-left-color: #ff6b63;
+}
+
+.befund[data-risiko='hoch'] {
+  border-left-color: #ffa24d;
+}
+
+.befund[data-risiko='mittel'] {
+  border-left-color: #ffd35c;
+}
+
+.befund[data-risiko='niedrig'] {
+  border-left-color: #7fb7ff;
+}
+
+.befund[data-entscheidung='bestaetigt'] {
+  background: color-mix(in srgb, var(--korrekt) 8%, var(--surface));
+}
+
+.befund[data-entscheidung='verworfen'] {
+  opacity: 0.75;
+}
+
+.befundKopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.befundTitel {
+  font-size: 1.05rem;
+}
+
+.risiko {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #11161c;
+}
+
+.risiko[data-risiko='kritisch'] {
+  background: #ff6b63;
+}
+
+.risiko[data-risiko='hoch'] {
+  background: #ffa24d;
+}
+
+.risiko[data-risiko='mittel'] {
+  background: #ffd35c;
+}
+
+.risiko[data-risiko='niedrig'] {
+  background: #7fb7ff;
+}
+
+.szenario {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.szenario h4 {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.szenarioTitel {
+  font-weight: 650;
+}
+
+.rueckruf {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.92rem;
+}
+
+/* Der Referenzfall sieht absichtlich anders aus als ein Suchtreffer: gestrichelt und anders gefärbt. */
+.rueckruf[data-art='referenz'] {
+  border: 1px dashed var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+}
+
+.rueckrufKopf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.rueckrufMarke {
+  font-size: 0.74rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.rueckruf[data-art='referenz'] .rueckrufMarke {
+  color: var(--warn);
+}
+
+.rueckrufHinweis {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.rueckrufTitel {
+  font-weight: 650;
+}
+
+.keinRueckruf {
+  padding: 0.55rem 0.8rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.keinRueckruf[data-fehler='true'] {
+  border-color: var(--inversion-strong);
+  color: var(--inversion);
+}
+
+.befundFuss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.2rem;
+}
+
+/* Knöpfe */
+
+.knopfHaupt,
+.knopfLeise,
+.knopfBestaetigen,
+.knopfVerwerfen {
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-weight: 600;
+  min-height: 40px;
+}
+
+.knopfHaupt {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.knopfBestaetigen[aria-pressed='true'] {
+  background: var(--korrekt);
+  border-color: var(--korrekt);
+  color: #08140e;
+}
+
+.knopfVerwerfen[aria-pressed='true'] {
+  background: var(--inversion-strong);
+  border-color: var(--inversion-strong);
+  color: #fff;
+}
+
+.knopfLeise[aria-pressed='true'] {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.dashboard button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.freigabe {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+/* Protokoll */
+
+.abgleich {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.92rem;
+}
+
+.protokollFuss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}

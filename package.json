@@ -1,0 +1,28 @@
+{
+  "name": "invertix-review-pipeline",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "test": "vitest run",
+    "workflow": "node scripts/baue-workflow.mjs",
+    "n8n": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-n8n.ps1"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.2.5",
+    "modern-screenshot": "^4.7.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^4.5.1",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.2"
+  }
+}

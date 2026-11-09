@@ -1,0 +1,72 @@
+.app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.kopf {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1.5rem;
+  padding: 0.8rem clamp(16px, 2vw, 32px);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.marke {
+  display: flex;
+  flex-direction: column;
+  margin-right: auto;
+}
+
+.titel {
+  font-size: 1.3rem;
+  letter-spacing: -0.01em;
+}
+
+.untertitel {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.nav {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.nav button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-weight: 600;
+  min-height: 40px;
+}
+
+.nav button[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.n8n {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.n8n[data-stufe='gut'] {
+  color: var(--korrekt);
+}
+
+.n8n[data-stufe='warnung'] {
+  color: var(--warn);
+}
+
+.haupt {
+  flex: 1;
+  padding: clamp(14px, 1.6vw, 26px) clamp(16px, 2vw, 32px) 3rem;
+}

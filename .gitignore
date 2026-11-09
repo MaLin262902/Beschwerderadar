@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+*.log
+protokolle/*
+!protokolle/.gitkeep
+.DS_Store

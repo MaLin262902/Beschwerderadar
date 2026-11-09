@@ -1,0 +1,179 @@
+.labor {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  max-width: 1500px;
+  margin-inline: auto;
+}
+
+.buehne {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.unten {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .unten {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vorgaben,
+.pruefen {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.vorgaben h2,
+.pruefen h2 {
+  font-size: 1.05rem;
+}
+
+.vorgabenKopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.knoepfe {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.knopf {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-weight: 600;
+  font-size: 0.88rem;
+  min-height: 36px;
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 700px) {
+  .liste {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vorgabe {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  text-align: left;
+  min-height: 44px;
+}
+
+.vorgabe[data-zustand='korrekt'] .vorgabeZustand {
+  color: var(--korrekt);
+}
+
+.vorgabe[data-zustand='invertiert'] {
+  border-color: var(--inversion-strong);
+  background: var(--inversion-bg);
+}
+
+.vorgabe[data-zustand='invertiert'] .vorgabeZustand {
+  color: var(--inversion);
+}
+
+.vorgabeName {
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
+.vorgabeZustand {
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.feld textarea {
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.7rem;
+  resize: vertical;
+}
+
+.hinweis {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.haupt {
+  padding: 0.75rem 1.2rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 1rem;
+  min-height: 48px;
+}
+
+.haupt:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.status {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.status[data-stufe='gut'] {
+  color: var(--korrekt);
+}
+
+.status[data-stufe='warnung'] {
+  color: var(--warn);
+}
+
+.fehler {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--inversion-strong);
+  border-radius: var(--radius-sm);
+  background: var(--inversion-bg);
+}
