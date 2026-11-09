@@ -138,6 +138,17 @@ describe('Bündel', () => {
     expect(protokoll.bericht).toContain('Touchscreen reagiert nicht');
     expect(protokoll.bericht).not.toContain('Kamera ohne Bild'); // verworfen
     expect(protokoll.bericht).toContain('von der Ingenieurin geändert');
+    expect(protokoll.bericht.startsWith('<!doctype html>')).toBe(true);
+  });
+});
+
+describe('Bericht', () => {
+  it('maskiert fremde Texte, damit kein HTML aus Beschwerden oder KI-Antworten im Bericht landet', () => {
+    const b = bildeBuendel([beschwerde(1)], [{ ...einordnung(1, '<script>alert(1)</script> & "x"') }]);
+    const e = entscheide(b, [{ buendelId: 'buendel-1', entscheidung: 'bestaetigt' }], '2026-11-10T10:00:00.000Z');
+    const html = erstelleProtokoll({ runId: 'r', modell: 'm', fahrzeug: { make: 'Ford', model: 'X', modelYear: 2022 }, quelle: { art: 'live', abgerufenAm: '2026-11-10T09:00:00.000Z' }, einordnungen: [einordnung(1, 'x')], buendel: e, jetzt: '2026-11-10T10:00:00.000Z' }).bericht;
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;');
   });
 });
 

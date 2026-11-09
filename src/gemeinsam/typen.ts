@@ -100,6 +100,7 @@ export interface Protokoll {
   einordnungen: Einordnung[];
   buendel: EntschiedenesBuendel[];
   zusammenfassung: { beschwerden: number; bedienprobleme: number; buendel: number; bestaetigt: number; verworfen: number; kategorieGeaendert: number };
+  /** Bericht als eigenständiges HTML-Dokument */
   bericht: string;
 }
 

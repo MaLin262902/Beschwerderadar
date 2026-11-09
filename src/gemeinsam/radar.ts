@@ -195,28 +195,86 @@ export function entscheide(buendel: Buendel[], entscheidungen: Entscheidung[], j
 }
 
 const datumDe = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' });
+const tagDe = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });
 
-/** Bericht in Markdown. Nur bestätigte Bündel, mit der vom Menschen festgelegten Kategorie. */
+/** Maskiert Text für HTML. Beschwerden und KI-Texte sind fremde Eingaben. */
+export const esc = (x: unknown): string =>
+  String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+
+const BERICHT_CSS = `
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font: 14px/1.5 Arial, Helvetica, sans-serif; color: #1c2430; background: #fff; }
+  .seite { max-width: 820px; margin: 0 auto; }
+  .kopf { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #1f4e79; padding-bottom: 10px; margin-bottom: 18px; }
+  .firma { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #5a6675; }
+  h1 { margin: 2px 0 0; font-size: 24px; color: #1f4e79; }
+  .datum { font-size: 12px; color: #5a6675; text-align: right; }
+  h2 { font-size: 16px; color: #1f4e79; margin: 24px 0 8px; border-bottom: 1px solid #cfd6df; padding-bottom: 4px; }
+  h3 { font-size: 14px; margin: 0; }
+  p { margin: 6px 0; }
+  .hinweis { padding: 8px 12px; border-left: 4px solid #b26a00; background: #fff4e0; margin: 10px 0; }
+  .kennzahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+  .kennzahl { border: 1px solid #cfd6df; border-radius: 6px; padding: 8px 12px; }
+  .kennzahl strong { display: block; font-size: 22px; color: #1f4e79; }
+  .kennzahl span { font-size: 12px; color: #5a6675; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  th, td { border: 1px solid #cfd6df; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef2f7; font-weight: 700; }
+  td.zahl, th.zahl { text-align: right; white-space: nowrap; }
+  .buendel { margin: 14px 0; padding: 10px 14px; border: 1px solid #cfd6df; border-radius: 6px; break-inside: avoid; }
+  .buendel header { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .meta { font-size: 12px; color: #5a6675; margin: 2px 0 6px; }
+  .unfall { color: #a61b1b; font-weight: 700; }
+  .geaendert { color: #b26a00; font-weight: 700; }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+  li { margin: 3px 0; }
+  .nummer { color: #5a6675; white-space: nowrap; }
+  .fuss { margin-top: 24px; padding-top: 8px; border-top: 1px solid #cfd6df; font-size: 12px; color: #5a6675; }
+`;
+
+/** Bericht als eigenständiges HTML-Dokument (druckbar, als PDF speicherbar). Nur bestätigte Bündel, mit der vom Menschen festgelegten Kategorie. */
 export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
   const f = p.fahrzeug;
+  const z = p.zusammenfassung;
   const bestaetigt = p.buendel.filter((b) => b.entscheidung === 'bestaetigt');
-  const z: string[] = [];
-  z.push(`# Beschwerde-Radar: ${f.make} ${f.model} ${f.modelYear}`, '');
-  z.push('Honberg Motors, HMI-Entwicklung. Grundlage sind öffentliche Beschwerden der US-Behörde NHTSA, die hier stellvertretend für interne Kundentickets stehen.', '');
-  z.push(`- Erstellt: ${datumDe(p.erstellt)}`);
-  z.push(`- Daten: ${p.quelle.art === 'live' ? 'frisch bei der NHTSA abgerufen am' : 'Zwischengespeicherte Daten vom'} ${datumDe(p.quelle.abgerufenAm)}`);
-  z.push(`- Beschwerden geprüft: ${p.zusammenfassung.beschwerden}, davon Bedienprobleme laut KI: ${p.zusammenfassung.bedienprobleme}`);
-  z.push(`- Bündel: ${p.zusammenfassung.buendel}, von der Ingenieurin bestätigt: ${p.zusammenfassung.bestaetigt}, verworfen: ${p.zusammenfassung.verworfen}, Kategorie geändert: ${p.zusammenfassung.kategorieGeaendert}`, '');
-  if (bestaetigt.length === 0) z.push('Es wurde kein Bündel bestätigt.', '');
-  bestaetigt.forEach((b, i) => {
-    z.push(`## ${i + 1}. ${b.label}`, '');
-    z.push(`- Kategorie: ${b.kategorie}${b.kategorieGeaendert ? ` (von der Ingenieurin geändert, die KI schlug „${b.urspruenglicheKategorie}“ vor)` : ''}`);
-    z.push(`- Beschwerden: ${b.anzahl}, davon mit Unfall oder Verletzten laut NHTSA: ${b.mitUnfall}`, '');
-    for (const x of b.beschwerden) z.push(`- NHTSA ${x.odiNumber} (${x.eingegangen}): ${x.kurzfassung}${x.unfall || x.verletzte || x.tote ? ' [Unfall oder Verletzte]' : ''}`);
-    z.push('');
-  });
-  z.push('Die Einordnung stammt von einer KI und wurde bündelweise von einem Menschen freigegeben.');
-  return z.join('\n');
+  const cache = p.quelle.art === 'cache';
+  const kennzahl = (wert: number, text: string) => `<div class="kennzahl"><strong>${wert}</strong><span>${esc(text)}</span></div>`;
+
+  const tabelle = bestaetigt.length
+    ? `<table><thead><tr><th>Nr.</th><th>Problem</th><th>Kategorie</th><th class="zahl">Beschwerden</th><th class="zahl">mit Unfall oder Verletzten</th></tr></thead><tbody>${bestaetigt
+        .map(
+          (b, i) =>
+            `<tr><td>${i + 1}</td><td>${esc(b.label)}</td><td>${esc(b.kategorie)}${b.kategorieGeaendert ? ' <span class="geaendert">(geändert)</span>' : ''}</td><td class="zahl">${b.anzahl}</td><td class="zahl">${b.mitUnfall}</td></tr>`,
+        )
+        .join('')}</tbody></table>`
+    : '<p>Es wurde kein Bündel bestätigt.</p>';
+
+  const details = bestaetigt
+    .map(
+      (b, i) => `<section class="buendel">
+  <header><h3>${i + 1}. ${esc(b.label)}</h3><span class="${b.mitUnfall > 0 ? 'unfall' : 'meta'}">${b.anzahl} ${b.anzahl === 1 ? 'Beschwerde' : 'Beschwerden'}${b.mitUnfall > 0 ? `, davon ${b.mitUnfall} mit Unfall oder Verletzten` : ''}</span></header>
+  <p class="meta">Kategorie: ${esc(b.kategorie)}${b.kategorieGeaendert ? ` <span class="geaendert">(von der Ingenieurin geändert, die KI schlug „${esc(b.urspruenglicheKategorie)}“ vor)</span>` : ''}</p>
+  <ul>${b.beschwerden
+    .map((x) => `<li><span class="nummer">NHTSA ${x.odiNumber}</span> (${esc(tagDe(x.eingegangen))}): ${esc(x.kurzfassung)}${x.unfall || x.verletzte || x.tote ? ' <span class="unfall">Unfall oder Verletzte</span>' : ''}</li>`)
+    .join('')}</ul>
+</section>`,
+    )
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Beschwerde-Radar ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</title><style>${BERICHT_CSS}</style></head>
+<body><div class="seite">
+<div class="kopf"><div><div class="firma">Honberg Motors · HMI-Entwicklung</div><h1>Beschwerde-Radar: ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</h1></div><div class="datum">Erstellt am ${esc(datumDe(p.erstellt))}<br>Lauf ${esc(p.runId)}</div></div>
+<p>Auswertung von Fahrerbeschwerden zur Bedienung. Grundlage sind öffentliche Beschwerden der US-Behörde NHTSA, die hier stellvertretend für interne Kundentickets stehen.</p>
+${cache ? `<div class="hinweis"><strong>Zwischengespeicherte Daten vom ${esc(datumDe(p.quelle.abgerufenAm))}.</strong> Die NHTSA war beim Abruf nicht erreichbar.</div>` : `<p class="meta">Daten frisch bei der NHTSA abgerufen am ${esc(datumDe(p.quelle.abgerufenAm))}.</p>`}
+<div class="kennzahlen">${kennzahl(z.beschwerden, 'Beschwerden geprüft')}${kennzahl(z.bedienprobleme, 'Bedienprobleme laut KI')}${kennzahl(z.buendel, 'Bündel gebildet')}${kennzahl(z.bestaetigt, 'Bündel bestätigt')}${kennzahl(z.verworfen, 'Bündel verworfen')}${kennzahl(z.kategorieGeaendert, 'Kategorien geändert')}</div>
+<h2>Freigegebene Bündel</h2>
+${tabelle}
+${bestaetigt.length ? '<h2>Details je Bündel</h2>' : ''}
+${details}
+<div class="fuss">Die Einordnung stammt von einer KI (${esc(p.modell)}) und wurde bündelweise von einem Menschen freigegeben. Verworfene Bündel und die Einordnung jeder einzelnen Beschwerde stehen im Prüfprotokoll.</div>
+</div></body></html>`;
 }
 
 export function erstelleProtokoll(a: {

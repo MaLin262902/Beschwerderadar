@@ -26,7 +26,7 @@ Dashboard (React)           Vite-Server                       n8n (lokal)
 3. **Bündelung:** Gleiche Kategorie und gleiches Label ergeben ein Bündel. Die Zahl der Beschwerden und die davon mit Unfall,
    Verletzten oder Toten kommen aus den NHTSA-Feldern, nicht von der KI.
 4. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt die Ingenieurin jedes Bündel, ändert die Kategorie oder verwirft es.
-5. **Bericht:** Nur freigegebene Bündel kommen in den Bericht (Markdown). Das Protokoll enthält alle Bündel, die Einordnung jeder
+5. **Bericht:** Nur freigegebene Bündel kommen in den Bericht (formatiertes HTML-Dokument, im Dashboard als Seite angezeigt, druck- und als PDF speicherbar). Das Protokoll enthält alle Bündel, die Einordnung jeder
    Beschwerde und die Korrekturen des Menschen.
 
 Kategorien: Anzeige fällt aus oder ist unlesbar; Warnung oder Meldung unklar oder fehlt; Bedienung reagiert nicht (Touch, Tasten);

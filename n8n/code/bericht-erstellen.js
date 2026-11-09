@@ -35,9 +35,9 @@ return [
       protokollBase64: base64(JSON.stringify(protokoll, null, 2)),
       berichtBase64: base64(protokoll.bericht),
       protokollName: 'protokoll-' + eingabe.runId + '.json',
-      berichtName: 'bericht-' + eingabe.runId + '.md',
+      berichtName: 'bericht-' + eingabe.runId + '.html',
       protokollPfad: ordner + '/protokoll-' + eingabe.runId + '.json',
-      berichtPfad: ordner + '/bericht-' + eingabe.runId + '.md',
+      berichtPfad: ordner + '/bericht-' + eingabe.runId + '.html',
       meldung: {
         runId: eingabe.runId,
         ereignisse: b.hatBuendel ? [{ schritt: 'freigabe', status: 'fertig' }, { schritt: 'bericht', status: 'fertig' }] : [{ schritt: 'bericht', status: 'fertig' }],

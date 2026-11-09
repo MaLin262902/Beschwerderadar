@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Lauf, Protokoll } from '../gemeinsam/typen';
 import styles from './Dashboard.module.css';
 
@@ -53,9 +53,10 @@ function ProtokollTabelle({ p }: { p: Protokoll }) {
   );
 }
 
-/** Bericht (nur bestätigte Bündel) und Prüfprotokoll (alle Bündel, Korrekturen, Einordnung jeder Beschwerde). */
+/** Bericht (formatiertes Dokument, nur bestätigte Bündel) und Prüfprotokoll (alle Bündel, Korrekturen). */
 export function BerichtAnsicht({ lauf, protokoll: p }: { lauf: Lauf; protokoll: Protokoll }) {
   const [reiter, setReiter] = useState<'bericht' | 'protokoll'>('bericht');
+  const rahmen = useRef<HTMLIFrameElement>(null);
   return (
     <section className={styles.block} aria-labelledby="bericht-titel">
       <h2 id="bericht-titel" className={styles.blockTitel}>Bericht und Protokoll</h2>
@@ -66,10 +67,20 @@ export function BerichtAnsicht({ lauf, protokoll: p }: { lauf: Lauf; protokoll: 
           </button>
         ))}
       </div>
-      {reiter === 'bericht' ? <pre className={styles.bericht}>{p.bericht}</pre> : <ProtokollTabelle p={p} />}
+      {reiter === 'bericht' ? (
+        // Der Bericht ist ein eigenes HTML-Dokument. Ohne Skripte eingebettet; „allow-modals“ nur für den Druckdialog.
+        <iframe ref={rahmen} className={styles.berichtRahmen} title="Bericht" srcDoc={p.bericht} sandbox="allow-same-origin allow-modals" />
+      ) : (
+        <ProtokollTabelle p={p} />
+      )}
       <div className={styles.protokollFuss}>
-        <button type="button" className={styles.knopfLeise} onClick={() => herunterladen(p.bericht, `bericht-${p.runId}.md`, 'text/markdown')}>
-          Bericht speichern (Markdown)
+        {reiter === 'bericht' && (
+          <button type="button" className={styles.knopfLeise} onClick={() => rahmen.current?.contentWindow?.print()}>
+            Drucken oder als PDF speichern
+          </button>
+        )}
+        <button type="button" className={styles.knopfLeise} onClick={() => herunterladen(p.bericht, `bericht-${p.runId}.html`, 'text/html')}>
+          Bericht speichern (HTML)
         </button>
         <button type="button" className={styles.knopfLeise} onClick={() => herunterladen(JSON.stringify(p, null, 2), `protokoll-${p.runId}.json`, 'application/json')}>
           Protokoll speichern (JSON)

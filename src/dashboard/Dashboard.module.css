@@ -558,18 +558,12 @@
   color: var(--accent-text);
 }
 
-.bericht {
-  margin: 0;
-  padding: 0.9rem 1rem;
-  max-height: 32rem;
-  overflow: auto;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+.berichtRahmen {
+  width: 100%;
+  height: 46rem;
   border: 1px solid var(--border);
-  font: inherit;
-  font-size: 0.9rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  border-radius: var(--radius-sm);
+  background: #fff;
 }
 
 .korrektur {
