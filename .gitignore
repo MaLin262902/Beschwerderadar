@@ -5,3 +5,7 @@ dist
 protokolle/*
 !protokolle/.gitkeep
 .DS_Store
+messung/*.csv
+messung/auswertung.md
+cache/*
+!cache/.gitkeep

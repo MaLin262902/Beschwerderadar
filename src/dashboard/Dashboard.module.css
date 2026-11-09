@@ -29,14 +29,6 @@
   flex: 1;
 }
 
-.vorschau {
-  padding: 0.6rem 0.9rem;
-  border: 1px dashed var(--warn);
-  border-radius: var(--radius-sm);
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
-}
-
 .leer {
   max-width: 560px;
   margin: 4rem auto;
@@ -53,7 +45,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
@@ -159,9 +151,9 @@
   }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 800px) {
   .schritte {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -275,230 +267,6 @@
   vertical-align: middle;
 }
 
-.bewertung,
-.entscheidung {
-  display: inline-block;
-  padding: 0.05rem 0.55rem;
-  border-radius: 99px;
-  font-size: 0.8rem;
-  font-weight: 650;
-  border: 1px solid var(--border);
-}
-
-.bewertung[data-bewertung='erfuellt'],
-.entscheidung[data-entscheidung='bestaetigt'] {
-  color: var(--korrekt);
-  border-color: var(--korrekt);
-}
-
-.bewertung[data-bewertung='verletzt'] {
-  color: var(--inversion);
-  border-color: var(--inversion-strong);
-}
-
-.bewertung[data-bewertung='unklar'],
-.entscheidung[data-entscheidung='verworfen'] {
-  color: var(--warn);
-  border-color: var(--warn);
-}
-
-.gesamt {
-  color: var(--text-muted);
-  font-size: 0.9rem;
-}
-
-/* Screenshot mit Markierung */
-
-.bild {
-  position: relative;
-  line-height: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.bild img {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.markierung {
-  position: absolute;
-  border: 3px solid var(--warn);
-  border-radius: 6px;
-  box-shadow: 0 0 0 9999px rgb(0 0 0 / 35%);
-  pointer-events: none;
-}
-
-/* Befunde */
-
-.befunde {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-}
-
-.befund {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 1rem 1.1rem;
-  border: 1px solid var(--border);
-  border-left-width: 5px;
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.befund[data-risiko='kritisch'] {
-  border-left-color: #ff6b63;
-}
-
-.befund[data-risiko='hoch'] {
-  border-left-color: #ffa24d;
-}
-
-.befund[data-risiko='mittel'] {
-  border-left-color: #ffd35c;
-}
-
-.befund[data-risiko='niedrig'] {
-  border-left-color: #7fb7ff;
-}
-
-.befund[data-entscheidung='bestaetigt'] {
-  background: color-mix(in srgb, var(--korrekt) 8%, var(--surface));
-}
-
-.befund[data-entscheidung='verworfen'] {
-  opacity: 0.75;
-}
-
-.befundKopf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.befundTitel {
-  font-size: 1.05rem;
-}
-
-.risiko {
-  display: inline-block;
-  padding: 0.1rem 0.6rem;
-  border-radius: 6px;
-  font-size: 0.78rem;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #11161c;
-}
-
-.risiko[data-risiko='kritisch'] {
-  background: #ff6b63;
-}
-
-.risiko[data-risiko='hoch'] {
-  background: #ffa24d;
-}
-
-.risiko[data-risiko='mittel'] {
-  background: #ffd35c;
-}
-
-.risiko[data-risiko='niedrig'] {
-  background: #7fb7ff;
-}
-
-.szenario {
-  padding: 0.7rem 0.85rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.szenario h4 {
-  margin: 0;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.szenarioTitel {
-  font-weight: 650;
-}
-
-.rueckruf {
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.92rem;
-}
-
-/* Der Referenzfall sieht absichtlich anders aus als ein Suchtreffer: gestrichelt und anders gefärbt. */
-.rueckruf[data-art='referenz'] {
-  border: 1px dashed var(--warn);
-  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
-}
-
-.rueckrufKopf {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: baseline;
-}
-
-.rueckrufMarke {
-  font-size: 0.74rem;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent);
-}
-
-.rueckruf[data-art='referenz'] .rueckrufMarke {
-  color: var(--warn);
-}
-
-.rueckrufHinweis {
-  font-size: 0.84rem;
-  color: var(--text-muted);
-}
-
-.rueckrufTitel {
-  font-weight: 650;
-}
-
-.keinRueckruf {
-  padding: 0.55rem 0.8rem;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-size: 0.9rem;
-}
-
-.keinRueckruf[data-fehler='true'] {
-  border-color: var(--inversion-strong);
-  color: var(--inversion);
-}
-
-.befundFuss {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-  margin-top: 0.2rem;
-}
-
 /* Knöpfe */
 
 .knopfHaupt,
@@ -568,4 +336,244 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.8rem;
+}
+
+
+.leer {
+  max-width: 560px;
+  margin: 2rem auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  align-items: flex-start;
+}
+
+/* Abruf */
+
+.abruf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.8rem 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.abruf > .leise,
+.abruf > [role='alert'] {
+  flex-basis: 100%;
+}
+
+.feldGruppe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.feldGruppe select,
+.feldGruppe input,
+.kategorieFeld select {
+  font: inherit;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem;
+  min-height: 40px;
+}
+
+.feldGruppe input {
+  width: 11rem;
+}
+
+.cacheHinweis {
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn);
+}
+
+/* Bündel */
+
+.buendelListe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.buendel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left-width: 5px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.buendel[data-unfall='ja'] {
+  border-left-color: var(--inversion-strong);
+}
+
+.buendel[data-entscheidung='bestaetigt'] {
+  background: color-mix(in srgb, var(--korrekt) 8%, var(--surface));
+  border-left-color: var(--korrekt);
+}
+
+.buendel[data-entscheidung='verworfen'] {
+  opacity: 0.7;
+}
+
+.buendelKopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.buendelTitel {
+  font-size: 1.1rem;
+}
+
+.nummer {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--surface-3);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.anzahl {
+  padding: 0.1rem 0.6rem;
+  border-radius: 99px;
+  background: var(--surface-2);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.unfall,
+.unfallKlein {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--inversion-strong);
+  border-radius: 99px;
+  color: var(--inversion);
+  background: var(--inversion-bg);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.unfallKlein {
+  margin-left: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.kategorieFeld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  max-width: 28rem;
+}
+
+.kategorieFeld select[data-geaendert='true'] {
+  border-color: var(--warn);
+}
+
+.kurz {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.originale summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.originale ul {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.originale li {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.originalKopf {
+  font-size: 0.85rem;
+  margin-bottom: 0.25rem;
+}
+
+.originalText {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.cacheHinweis p {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+/* Bericht */
+
+.reiter {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.reiter button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.reiter button[aria-selected='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.bericht {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  max-height: 32rem;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.korrektur {
+  display: block;
+  color: var(--warn);
+  font-size: 0.8rem;
 }

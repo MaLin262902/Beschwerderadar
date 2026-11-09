@@ -1,16 +1,14 @@
 /**
- * Gemeinsame Datentypen von Dashboard, Middleware und n8n-Workflow.
- * Der Workflow (n8n/workflow.json) liefert genau diese Formen über /api/callback.
+ * Gemeinsame Datentypen von Dashboard, Middleware und n8n-Workflow (Beschwerde-Radar).
+ * Der Workflow liefert genau diese Formen über /api/callback.
  */
 
 export const SCHRITTE = [
-  { id: 'hochgeladen', titel: 'Hochgeladen', text: 'Screenshot und Beschreibung sind in n8n angekommen' },
-  { id: 'ki-pruefung', titel: 'KI-Prüfung', text: 'Gemini vergleicht den Entwurf mit den 11 Vorgaben' },
-  { id: 'inversion', titel: 'Inversion', text: 'Gemini fragt: Wie führt dieser Entwurf zu einem Unfall?' },
-  { id: 'rueckrufsuche', titel: 'Rückrufsuche', text: 'Suche in der NHTSA-Rückrufdatenbank' },
-  { id: 'bewertung', titel: 'Bewertung', text: 'Risikostufe je Befund' },
-  { id: 'freigabe', titel: 'Freigabe', text: 'Der Mensch bestätigt oder verwirft jeden Befund' },
-  { id: 'fertig', titel: 'Fertig', text: 'Prüfprotokoll gespeichert' },
+  { id: 'abruf', titel: 'Abruf', text: 'Beschwerden bei der NHTSA abrufen' },
+  { id: 'einordnung', titel: 'Einordnung', text: 'Gemini ordnet jede Beschwerde ein' },
+  { id: 'buendelung', titel: 'Bündelung', text: 'Ähnliche Bedienprobleme zusammenfassen' },
+  { id: 'freigabe', titel: 'Freigabe', text: 'Der Mensch prüft jedes Bündel' },
+  { id: 'bericht', titel: 'Bericht', text: 'Bericht und Protokoll erstellen' },
 ] as const;
 
 export type SchrittId = (typeof SCHRITTE)[number]['id'];
@@ -19,111 +17,101 @@ export const SCHRITT_IDS: SchrittId[] = SCHRITTE.map((s) => s.id);
 export type SchrittStatus = 'offen' | 'laeuft' | 'fertig' | 'fehler' | 'uebersprungen';
 export const SCHRITT_STATUS: SchrittStatus[] = ['offen', 'laeuft', 'fertig', 'fehler', 'uebersprungen'];
 
-export type Bewertung = 'erfuellt' | 'verletzt' | 'unklar';
-export const BEWERTUNGEN: Bewertung[] = ['erfuellt', 'verletzt', 'unklar'];
-/** Worauf die Bewertung beruht. Nicht visuell prüfbare Vorgaben sind immer „beschreibung“. */
-export type Grundlage = 'bild' | 'beschreibung';
+export interface Fahrzeug {
+  make: string;
+  model: string;
+  modelYear: number;
+}
 
-export type Risikostufe = 'kritisch' | 'hoch' | 'mittel' | 'niedrig';
-export const RISIKOSTUFEN: Risikostufe[] = ['kritisch', 'hoch', 'mittel', 'niedrig'];
+/** Eine Beschwerde, wie sie die NHTSA liefert (nur die benötigten Felder). Unfall und Verletzte kommen von der NHTSA, nicht von der KI. */
+export interface Beschwerde {
+  odiNumber: number;
+  /** Datum der Beschwerde, ISO (JJJJ-MM-TT) */
+  eingegangen: string;
+  vorfall: string | null;
+  text: string;
+  komponenten: string;
+  unfall: boolean;
+  feuer: boolean;
+  verletzte: number;
+  tote: number;
+}
 
-/** Bereich im Screenshot: [oben, links, unten, rechts], jeweils 0 bis 1000 (Konvention von Gemini). */
-export type Bereich = [number, number, number, number];
-
-export interface VorgabeErgebnis {
-  id: string;
-  bewertung: Bewertung;
-  grundlage: Grundlage;
+/** Einordnung einer Beschwerde durch die KI. */
+export interface Einordnung {
+  odiNumber: number;
+  bedienproblem: boolean;
+  kategorie: string;
+  label: string;
+  kurzfassung: string;
   begruendung: string;
-  /** Was im Bild (bzw. in der Beschreibung) zu dieser Bewertung geführt hat. */
-  beleg: string;
-  bereich?: Bereich | null;
 }
 
-export interface Rueckruf {
-  kampagne: string;
-  hersteller: string;
-  fahrzeug: string;
-  komponente: string;
-  zusammenfassung: string;
-  folge: string;
-  betroffeneFahrzeuge: number | null;
-  datum: string;
-  url: string;
-}
-
-/**
- * „treffer“: Ergebnis der Suche. „keiner“: Die Suche lief, hat aber nichts Passendes ergeben.
- * „fehler“: Die NHTSA-Abfrage ist fehlgeschlagen.
- */
-export type RueckrufStatus = 'treffer' | 'keiner' | 'fehler';
-
-export interface Befund {
-  id: string;
-  vorgabeId: string;
-  vorgabe: string;
-  bewertung: Bewertung;
+export interface BuendelBeschwerde {
+  odiNumber: number;
+  eingegangen: string;
+  kurzfassung: string;
   begruendung: string;
-  beleg: string;
-  bereich?: Bereich | null;
-  szenario: { titel: string; ablauf: string; folge: string };
-  schwere: number;
-  wahrscheinlichkeit: number;
-  risiko: Risikostufe;
-  risikoBegruendung: string;
-  rueckrufStatus: RueckrufStatus;
-  /** Nur ein echter Suchtreffer. Der fest hinterlegte Referenzfall steht getrennt in `Lauf.referenzfall`. */
-  rueckruf: Rueckruf | null;
-  suchbegriffe: string[];
+  /** Originaltext der NHTSA, englisch */
+  original: string;
+  unfall: boolean;
+  verletzte: number;
+  tote: number;
 }
 
-/**
- * Fest hinterlegter Fall aus Beleg 1 (Tesla 24V-051). Er wird über seine Kampagnennummer abgerufen, nicht
- * gesucht, und im Dashboard immer als „Referenzfall“ gekennzeichnet.
- */
-export interface Referenzfall {
-  status: 'abgerufen' | 'fehler';
-  rueckruf: Rueckruf | null;
-  hinweis: string;
+export interface Buendel {
+  id: string;
+  kategorie: string;
+  label: string;
+  anzahl: number;
+  /** Beschwerden mit Unfall, Verletzten oder Toten laut NHTSA-Feldern */
+  mitUnfall: number;
+  beschwerden: BuendelBeschwerde[];
 }
 
 export type Entscheidungswert = 'bestaetigt' | 'verworfen';
 
 export interface Entscheidung {
-  befundId: string;
+  buendelId: string;
   entscheidung: Entscheidungswert;
+  /** Nur bei „bestaetigt“: neue Kategorie, wenn der Mensch sie ändert */
+  kategorie?: string;
 }
 
-export interface Abgleich {
-  /** Im Cockpit Lab invertierte Vorgaben, die am Bild prüfbar sind. */
-  eingebaut: string[];
-  gefunden: string[];
-  verpasst: string[];
-  zusaetzlich: string[];
-  /** Eingebaute Vorgaben, die nicht am Bild prüfbar sind und deshalb nicht mitgezählt werden. */
-  nichtPruefbar: string[];
+export interface EntschiedenesBuendel extends Buendel {
+  entscheidung: Entscheidungswert;
+  urspruenglicheKategorie: string;
+  kategorieGeaendert: boolean;
+  entschiedenAm: string;
+}
+
+export interface Quelle {
+  /** „live“: frisch von der NHTSA. „cache“: Zwischenspeicher, weil die NHTSA nicht erreichbar war. */
+  art: 'live' | 'cache';
+  abgerufenAm: string;
 }
 
 export interface Protokoll {
   runId: string;
   erstellt: string;
   modell: string;
-  beschreibung: string;
-  vorgaben: VorgabeErgebnis[];
-  befunde: (Befund & { entscheidung: Entscheidungswert; entschiedenAm: string })[];
-  referenzfall: Referenzfall | null;
-  abgleich: Abgleich;
-  zusammenfassung: { befunde: number; bestaetigt: number; verworfen: number };
+  fahrzeug: Fahrzeug;
+  quelle: Quelle;
+  einordnungen: Einordnung[];
+  buendel: EntschiedenesBuendel[];
+  zusammenfassung: { beschwerden: number; bedienprobleme: number; buendel: number; bestaetigt: number; verworfen: number; kategorieGeaendert: number };
+  bericht: string;
 }
 
 export interface LaufDaten {
-  vorgaben: VorgabeErgebnis[];
-  gesamteindruck: string;
-  befunde: Befund[];
-  referenzfall: Referenzfall;
+  quelle: Quelle;
+  anzahlBeschwerden: number;
+  anzahlBedienprobleme: number;
+  buendel: Buendel[];
   resumeUrl: string;
   protokoll: Protokoll;
   protokollDatei: string | null;
+  berichtDatei: string | null;
   modell: string;
 }
 
@@ -145,18 +133,17 @@ export interface Lauf {
   runId: string;
   gestartet: string;
   aktualisiert: string;
-  beschreibung: string;
-  eingebaut: string[];
-  hatBild: boolean;
+  fahrzeug: Fahrzeug;
   schritte: Record<SchrittId, SchrittStatus>;
-  vorgaben: VorgabeErgebnis[] | null;
-  gesamteindruck: string | null;
-  befunde: Befund[] | null;
-  referenzfall: Referenzfall | null;
+  quelle: Quelle | null;
+  anzahlBeschwerden: number | null;
+  anzahlBedienprobleme: number | null;
+  buendel: Buendel[] | null;
   warteAufFreigabe: boolean;
   freigabeGesendet: boolean;
   protokoll: Protokoll | null;
   protokollDatei: string | null;
+  berichtDatei: string | null;
   modell: string | null;
   fehler: { schritt: SchrittId | null; meldung: string } | null;
 }

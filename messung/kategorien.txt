@@ -1,0 +1,6 @@
+Anzeige fällt aus oder ist unlesbar
+Warnung oder Meldung unklar oder fehlt
+Bedienung reagiert nicht (Touch, Tasten)
+Zustand des Assistenzsystems unklar
+Sprachsteuerung und Infotainment
+Sonstiges Bedienproblem

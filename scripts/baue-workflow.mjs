@@ -1,89 +1,34 @@
 /**
- * Erzeugt n8n/workflow.json aus den Code-Dateien in n8n/code, dem Prüfkatalog (src/cockpit/data/cards.ts) und den
- * Konstanten in src/gemeinsam/referenzfall.ts. So bleibt der Workflow mit dem Cockpit Lab im Gleichklang.
+ * Erzeugt n8n/workflow.json aus den Code-Dateien in n8n/code und der Fachlogik in src/gemeinsam/radar.ts.
+ * Die Fachlogik wird mit esbuild von TypeScript in JavaScript übersetzt und in die Code-Knoten eingebettet, damit
+ * Tests, Skripte und Workflow denselben Code benutzen.
  * Aufruf: npm run workflow
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cards } from '../src/cockpit/data/cards.ts';
-import { baueKatalog } from '../src/gemeinsam/katalog.ts';
-import { REFERENZFALL, SUCHFAHRZEUGE } from '../src/gemeinsam/referenzfall.ts';
+import { transformSync } from 'esbuild';
 
 const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const codeOrdner = path.join(wurzel, 'n8n', 'code');
-const lies = (datei) => readFileSync(path.join(codeOrdner, datei), 'utf-8');
+const lies = (...teile) => readFileSync(path.join(wurzel, ...teile), 'utf-8');
 
-const KATALOG = baueKatalog(cards);
-const ids = KATALOG.map((k) => k.id);
+// radar.ts als JavaScript ohne export-Schlüsselwörter (Funktionen und Konstanten stehen dann direkt im Code-Knoten)
+const radarJs = transformSync(lies('src', 'gemeinsam', 'radar.ts'), { loader: 'ts', format: 'esm' })
+  .code.replace(/^export\s+(?=(const|function|let)\b)/gm, '')
+  .replace(/^export\s*\{[^}]*\};?\s*$/gm, '');
+const helfer = lies('n8n', 'code', '_helfer.js');
 
-// Schemas für die strukturierte Ausgabe von Gemini. Die Code-Knoten prüfen die Antwort zusätzlich selbst.
-const SCHEMA_PRUEFUNG = {
-  type: 'object',
-  properties: {
-    vorgaben: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', enum: ids },
-          bewertung: { type: 'string', enum: ['erfuellt', 'verletzt', 'unklar'] },
-          begruendung: { type: 'string' },
-          beleg: { type: 'string' },
-          box_2d: { type: 'array', items: { type: 'integer' } },
-        },
-        required: ['id', 'bewertung', 'begruendung', 'beleg'],
-      },
-    },
-    gesamteindruck: { type: 'string' },
-  },
-  required: ['vorgaben', 'gesamteindruck'],
-};
+const RADAR_NAMEN = [...radarJs.matchAll(/^(?:const|function)\s+([A-Za-z_]\w*)/gm)].map((m) => m[1]);
+const HELFER_NAMEN = ['fehlerErgebnis', 'geminiDaten'];
 
-const SCHEMA_INVERSION = {
-  type: 'object',
-  properties: {
-    szenarien: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          vorgabeId: { type: 'string', enum: ids },
-          titel: { type: 'string' },
-          ablauf: { type: 'string' },
-          folge: { type: 'string' },
-          schwere: { type: 'integer' },
-          wahrscheinlichkeit: { type: 'integer' },
-          suchbegriffe: { type: 'array', items: { type: 'string' } },
-        },
-        required: ['vorgabeId', 'titel', 'ablauf', 'folge', 'schwere', 'wahrscheinlichkeit', 'suchbegriffe'],
-      },
-    },
-  },
-  required: ['szenarien'],
-};
-
-const KONSTANTEN = {
-  KATALOG,
-  SCHEMA_PRUEFUNG,
-  SCHEMA_INVERSION,
-  SUCHFAHRZEUGE,
-  REFERENZ: { kampagne: REFERENZFALL.kampagne, beleg: REFERENZFALL.beleg },
-};
-
-const helfer = lies('_helfer.js');
-
-/** Code des Knotens: nur die Konstanten, die er wirklich benutzt, dann die Hilfsfunktionen, dann der Knoten selbst. */
+/** Code eines Knotens: Fachlogik und Hilfsfunktionen nur, wenn der Knoten sie benutzt, dann der Knoten selbst. */
 function codeFuer(datei) {
-  const koerper = lies(datei);
-  const quelle = helfer + '\n' + koerper;
-  const kopf = Object.entries(KONSTANTEN)
-    .filter(([name]) => new RegExp(`\\b${name}\\b`).test(quelle))
-    .map(([name, wert]) => `const ${name} = ${JSON.stringify(wert)};`)
-    .join('\n');
-  const nutztHelfer = /fehlerErgebnis|geminiDaten|istText|istGanzzahl|mappeRueckruf/.test(koerper);
-  return [kopf, nutztHelfer ? helfer : '', koerper].filter(Boolean).join('\n\n');
+  const koerper = lies('n8n', 'code', datei);
+  const nutzt = (namen) => namen.some((n) => new RegExp(`\\b${n}\\b`).test(koerper));
+  return [nutzt(RADAR_NAMEN) ? '// --- Fachlogik (src/gemeinsam/radar.ts) ---\n' + radarJs : '', nutzt(HELFER_NAMEN) ? helfer : '', koerper]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 // ---------- Hilfen zum Bauen der Knoten ----------
@@ -97,8 +42,7 @@ const knoten = [];
 const verbindungen = {};
 
 function neu(name, type, typeVersion, position, parameters = {}, extra = {}) {
-  const n = { parameters, id: uuid(name), name, type, typeVersion, position, ...extra };
-  knoten.push(n);
+  knoten.push({ parameters, id: uuid(name), name, type, typeVersion, position, ...extra });
   return name;
 }
 
@@ -109,15 +53,13 @@ function verbinde(von, nach, ausgang = 0) {
   verbindungen[von].main[ausgang].push({ node: nach, type: 'main', index: 0 });
 }
 
-const code = (name, position, datei, extra = {}) => neu(name, 'n8n-nodes-base.code', 2, position, { jsCode: codeFuer(datei) }, extra);
+const code = (name, position, datei) => neu(name, 'n8n-nodes-base.code', 2, position, { jsCode: codeFuer(datei) });
 
-const wenn = (name, position, bedingung, linkerWert = '={{ $json.ok }}') =>
+const wenn = (name, position, linkerWert = '={{ $json.ok }}') =>
   neu(name, 'n8n-nodes-base.if', 2.2, position, {
     conditions: {
       options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
-      conditions: [
-        { id: uuid(name + bedingung), leftValue: linkerWert, rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } },
-      ],
+      conditions: [{ id: uuid(name + linkerWert), leftValue: linkerWert, rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
       combinator: 'and',
     },
     options: {},
@@ -125,19 +67,13 @@ const wenn = (name, position, bedingung, linkerWert = '={{ $json.ok }}') =>
 
 /** Meldung an das Dashboard (über die Middleware). Ein Fehler beim Melden beendet den Workflow nicht. */
 const melden = (name, position, jsonBody = '={{ JSON.stringify($json.meldung) }}', url = '={{ $json.callbackUrl }}') =>
-  neu(
-    name,
-    'n8n-nodes-base.httpRequest',
-    4.2,
-    position,
-    { method: 'POST', url, sendBody: true, specifyBody: 'json', jsonBody, options: { timeout: 10000 } },
-    { onError: 'continueRegularOutput' },
-  );
+  neu(name, 'n8n-nodes-base.httpRequest', 4.2, position, { method: 'POST', url, sendBody: true, specifyBody: 'json', jsonBody, options: { timeout: 10000 } }, { onError: 'continueRegularOutput' });
 
 const GEMINI_URL =
   "={{ ($env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + ($env.GEMINI_MODEL || 'gemini-3.5-flash-lite') + ':generateContent' }}";
 
-const gemini = (name, position, anfrageAusdruck) =>
+/** Ein Aufruf je Paket, nacheinander mit kurzer Pause (RPM-Limit der kostenlosen Stufe). */
+const gemini = (name, position) =>
   neu(
     name,
     'n8n-nodes-base.httpRequest',
@@ -150,151 +86,118 @@ const gemini = (name, position, anfrageAusdruck) =>
       headerParameters: { parameters: [{ name: 'x-goog-api-key', value: '={{ $env.GEMINI_API_KEY }}' }] },
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: `={{ JSON.stringify(${anfrageAusdruck}) }}`,
-      options: { timeout: 90000 },
+      jsonBody: '={{ JSON.stringify($json.anfrage) }}',
+      options: { timeout: 90000, batching: { batch: { batchSize: 1, batchInterval: 1500 } } },
     },
     // Bei Fehlern (Zeitüberschreitung, 429, 5xx) zweimal versuchen, dann übernimmt der Auswerte-Knoten mit einer klaren Meldung.
-    { retryOnFail: true, maxTries: 2, waitBetweenTries: 3000, onError: 'continueRegularOutput' },
+    { retryOnFail: true, maxTries: 2, waitBetweenTries: 4000, onError: 'continueRegularOutput' },
   );
 
 const NHTSA = "($env.NHTSA_BASE_URL || 'https://api.nhtsa.gov')";
+const NHTSA_URL = `={{ ${NHTSA} + '/complaints/complaintsByVehicle?make=' + encodeURIComponent($('Eingabe prüfen').first().json.fahrzeug.make) + '&model=' + encodeURIComponent($('Eingabe prüfen').first().json.fahrzeug.model) + '&modelYear=' + $('Eingabe prüfen').first().json.fahrzeug.modelYear }}`;
 
 // ---------- Ablauf ----------
 
 const Y = 300;
 const X = (i) => 240 + i * 280;
 
-const webhook = neu('Webhook Entwurf', 'n8n-nodes-base.webhook', 2, [X(0), Y], {
-  httpMethod: 'POST',
-  path: 'invertix-pruefung',
-  responseMode: 'onReceived',
-  options: {},
-}, { webhookId: uuid('webhook-invertix') });
-
+const webhook = neu('Webhook Beschwerden', 'n8n-nodes-base.webhook', 2, [X(0), Y], { httpMethod: 'POST', path: 'beschwerde-radar', responseMode: 'onReceived', options: {} }, { webhookId: uuid('webhook-beschwerde-radar') });
 const eingabe = code('Eingabe prüfen', [X(1), Y], 'eingabe-pruefen.js');
-const eingabeOk = wenn('Eingabe gültig?', [X(2), Y], 'eingabe');
+const eingabeOk = wenn('Eingabe gültig?', [X(2), Y]);
 const meldenEingang = melden('Melden: Eingang', [X(3), Y - 100]);
-const geminiPruefung = gemini('Gemini: Prüfung', [X(4), Y - 100], "$('Eingabe prüfen').first().json.anfrage");
-const pruefungAuswerten = code('Prüfung auswerten', [X(5), Y - 100], 'pruefung-auswerten.js');
-const pruefungOk = wenn('Prüfung gültig?', [X(6), Y - 100], 'pruefung');
-const verstoesseDa = wenn('Verstöße vorhanden?', [X(7), Y - 100], 'verstoesse', '={{ $json.hatVerstoesse }}');
 
-const meldenKeine = melden('Melden: Keine Befunde', [X(8), Y + 380]);
-const meldenPruefungFertig = melden('Melden: Prüfung fertig', [X(8), Y - 200]);
-const geminiInversion = gemini('Gemini: Inversion', [X(9), Y - 200], "$('Prüfung auswerten').first().json.anfrageInversion");
-const inversionAuswerten = code('Inversion auswerten', [X(10), Y - 200], 'inversion-auswerten.js');
-const inversionOk = wenn('Inversion gültig?', [X(11), Y - 200], 'inversion');
-const meldenInversionFertig = melden('Melden: Inversion fertig', [X(12), Y - 200]);
+const nhtsa = neu('NHTSA: Beschwerden abrufen', 'n8n-nodes-base.httpRequest', 4.2, [X(4), Y - 100], { method: 'GET', url: NHTSA_URL, options: { timeout: 30000 } }, { retryOnFail: true, maxTries: 2, waitBetweenTries: 2000, onError: 'continueRegularOutput' });
+const abrufAuswerten = code('Abruf auswerten', [X(5), Y - 100], 'abruf-auswerten.js');
+const liveDa = wenn('Live-Daten?', [X(6), Y - 100], '={{ $json.live }}');
+const cacheSpeichern = neu('Cache speichern', 'n8n-nodes-base.httpRequest', 4.2, [X(7), Y - 220], { method: 'POST', url: '={{ $json.cacheUrl }}', sendBody: true, specifyBody: 'json', jsonBody: '={{ JSON.stringify($json.cacheBody) }}', options: { timeout: 10000 } }, { onError: 'continueRegularOutput' });
+const cacheNoetig = wenn('Zwischenspeicher nötig?', [X(7), Y + 40], '={{ $json.nachCache }}');
+const cacheLesen = neu('Cache lesen', 'n8n-nodes-base.httpRequest', 4.2, [X(8), Y + 40], { method: 'GET', url: '={{ $json.cacheUrl }}', options: { timeout: 10000 } }, { onError: 'continueRegularOutput' });
+const cacheAuswerten = code('Cache auswerten', [X(9), Y + 40], 'cache-auswerten.js');
+const cacheOk = wenn('Zwischenspeicher gültig?', [X(10), Y + 40]);
 
-const fahrzeugliste = code('Fahrzeugliste', [X(13), Y - 200], 'fahrzeugliste.js');
-const nhtsaFahrzeuge = neu('NHTSA: Rückrufe je Fahrzeug', 'n8n-nodes-base.httpRequest', 4.2, [X(14), Y - 200], {
-  method: 'GET',
-  url: `={{ ${NHTSA} + '/recalls/recallsByVehicle?make=' + encodeURIComponent($json.make) + '&model=' + encodeURIComponent($json.model) + '&modelYear=' + $json.modelYear }}`,
-  options: { timeout: 20000 },
-}, { retryOnFail: true, maxTries: 2, waitBetweenTries: 2000, onError: 'continueRegularOutput' });
-const sammeln = code('Rückrufe sammeln', [X(15), Y - 200], 'rueckrufe-sammeln.js');
-const nhtsaReferenz = neu('NHTSA: Referenzfall abrufen', 'n8n-nodes-base.httpRequest', 4.2, [X(16), Y - 200], {
-  method: 'GET',
-  url: `={{ ${NHTSA} + '/recalls/campaignNumber?campaignNumber=${REFERENZFALL.kampagne}' }}`,
-  options: { timeout: 20000 },
-}, { retryOnFail: true, maxTries: 2, waitBetweenTries: 2000, onError: 'continueRegularOutput' });
-const zuordnen = code('Rückrufe zuordnen', [X(17), Y - 200], 'rueckrufe-zuordnen.js');
-const meldenRueckrufFertig = melden('Melden: Rückrufsuche fertig', [X(18), Y - 200]);
-const risiko = code('Risikostufen vergeben', [X(19), Y - 200], 'risikostufen.js');
-const meldenWartet = melden(
-  'Melden: Wartet auf Freigabe',
-  [X(20), Y - 200],
-  '={{ JSON.stringify({ ...$json.meldung, daten: { ...$json.meldung.daten, resumeUrl: $execution.resumeUrl } }) }}',
-  "={{ $('Risikostufen vergeben').first().json.callbackUrl }}",
-);
-const warten = neu('Warten auf Freigabe', 'n8n-nodes-base.wait', 1.1, [X(21), Y - 200], { resume: 'webhook', httpMethod: 'POST', options: {} }, { webhookId: uuid('wait-invertix') });
+const bereit = code('Beschwerden bereit', [X(11), Y - 160], 'beschwerden-bereit.js');
+const meldenAbruf = melden('Melden: Abruf fertig', [X(12), Y - 160]);
+const pakete = code('Pakete bilden', [X(13), Y - 160], 'pakete-bilden.js');
+const geminiEinordnung = gemini('Gemini: Einordnung', [X(14), Y - 160]);
+const einordnungAuswerten = code('Einordnung auswerten', [X(15), Y - 160], 'einordnung-auswerten.js');
+const einordnungOk = wenn('Einordnung gültig?', [X(16), Y - 160]);
+const meldenEinordnung = melden('Melden: Einordnung fertig', [X(17), Y - 160]);
+const buendeln = code('Bündeln', [X(18), Y - 160], 'buendeln.js');
+const buendelDa = wenn('Bündel vorhanden?', [X(19), Y - 160], '={{ $json.hatBuendel }}');
+const meldenWartet = melden('Melden: Wartet auf Freigabe', [X(20), Y - 260], '={{ JSON.stringify({ ...$json.meldung, daten: { ...$json.meldung.daten, resumeUrl: $execution.resumeUrl } }) }}');
+const warten = neu('Warten auf Freigabe', 'n8n-nodes-base.wait', 1.1, [X(21), Y - 260], { resume: 'webhook', httpMethod: 'POST', options: {} }, { webhookId: uuid('wait-beschwerde-radar') });
+const meldenKeine = melden('Melden: Keine Bündel', [X(20), Y + 40]);
 
-const protokoll = code('Protokoll erstellen', [X(22), Y + 100], 'protokoll-erstellen.js');
-const protokollOk = wenn('Protokoll gültig?', [X(23), Y + 100], 'protokoll');
-const alsDatei = neu('Protokoll als Datei', 'n8n-nodes-base.convertToFile', 1.1, [X(24), Y + 20], {
-  operation: 'toBinary',
-  sourceProperty: 'protokollBase64',
-  binaryPropertyName: 'data',
-  options: { fileName: '={{ $json.dateiname }}' },
-});
-const speichern = neu('Protokoll speichern', 'n8n-nodes-base.readWriteFile', 1, [X(25), Y + 20], {
-  operation: 'write',
-  fileName: "={{ $('Protokoll erstellen').first().json.dateipfad }}",
-  dataPropertyName: 'data',
-  options: {},
-}, { onError: 'continueRegularOutput' });
+const bericht = code('Bericht erstellen', [X(22), Y - 160], 'bericht-erstellen.js');
+const berichtOk = wenn('Bericht gültig?', [X(23), Y - 160]);
+const protokollDatei = neu('Protokoll als Datei', 'n8n-nodes-base.convertToFile', 1.1, [X(24), Y - 220], { operation: 'toBinary', sourceProperty: 'protokollBase64', binaryPropertyName: 'data', options: { fileName: '={{ $json.protokollName }}' } });
+const protokollSpeichern = neu('Protokoll speichern', 'n8n-nodes-base.readWriteFile', 1, [X(25), Y - 220], { operation: 'write', fileName: "={{ $('Bericht erstellen').first().json.protokollPfad }}", dataPropertyName: 'data', options: {} }, { onError: 'continueRegularOutput' });
+// Der Datei-Knoten verwirft die Daten des Eintrags; dieser Knoten holt sie für die zweite Datei zurück.
+const berichtZurueck = neu('Bericht vorbereiten', 'n8n-nodes-base.code', 2, [X(26), Y - 220], { jsCode: "return [{ json: $('Bericht erstellen').first().json }];" });
+const berichtDatei = neu('Bericht als Datei', 'n8n-nodes-base.convertToFile', 1.1, [X(27), Y - 220], { operation: 'toBinary', sourceProperty: 'berichtBase64', binaryPropertyName: 'data', options: { fileName: '={{ $json.berichtName }}' } });
+const berichtSpeichern = neu('Bericht speichern', 'n8n-nodes-base.readWriteFile', 1, [X(28), Y - 220], { operation: 'write', fileName: "={{ $('Bericht erstellen').first().json.berichtPfad }}", dataPropertyName: 'data', options: {} }, { onError: 'continueRegularOutput' });
 const meldenFertig = melden(
   'Melden: Fertig',
-  [X(26), Y + 20],
-  "={{ JSON.stringify({ ...$('Protokoll erstellen').first().json.meldung, daten: { ...$('Protokoll erstellen').first().json.meldung.daten, protokollDatei: $json.error ? null : $('Protokoll erstellen').first().json.dateipfad } }) }}",
-  "={{ $('Protokoll erstellen').first().json.callbackUrl }}",
+  [X(29), Y - 220],
+  "={{ JSON.stringify({ ...$('Bericht erstellen').first().json.meldung, daten: { ...$('Bericht erstellen').first().json.meldung.daten, protokollDatei: $('Protokoll speichern').first().json.error ? null : $('Bericht erstellen').first().json.protokollPfad, berichtDatei: $json.error ? null : $('Bericht erstellen').first().json.berichtPfad } }) }}",
+  "={{ $('Bericht erstellen').first().json.callbackUrl }}",
 );
 
-const meldenFehler = melden('Melden: Fehler', [X(8), Y + 200]);
-
-// Platzhalter für die spätere Ausweich-KI. Nicht verbunden und deaktiviert.
-neu('Ollama (Platzhalter, deaktiviert)', 'n8n-nodes-base.httpRequest', 4.2, [X(4), Y + 380], {
-  method: 'POST',
-  url: "={{ ($env.OLLAMA_URL || 'http://127.0.0.1:11434') + '/api/chat' }}",
-  sendBody: true,
-  specifyBody: 'json',
-  jsonBody: '={{ JSON.stringify({ model: $env.OLLAMA_MODEL, stream: false, messages: [] }) }}',
-  options: {},
-}, { disabled: true });
+const meldenFehler = melden('Melden: Fehler', [X(11), Y + 300]);
 
 // Verbindungen
 verbinde(webhook, eingabe);
 verbinde(eingabe, eingabeOk);
 verbinde(eingabeOk, meldenEingang, 0);
 verbinde(eingabeOk, meldenFehler, 1);
-verbinde(meldenEingang, geminiPruefung);
-verbinde(geminiPruefung, pruefungAuswerten);
-verbinde(pruefungAuswerten, pruefungOk);
-verbinde(pruefungOk, verstoesseDa, 0);
-verbinde(pruefungOk, meldenFehler, 1);
-verbinde(verstoesseDa, meldenPruefungFertig, 0);
-verbinde(verstoesseDa, meldenKeine, 1);
-verbinde(meldenPruefungFertig, geminiInversion);
-verbinde(geminiInversion, inversionAuswerten);
-verbinde(inversionAuswerten, inversionOk);
-verbinde(inversionOk, meldenInversionFertig, 0);
-verbinde(inversionOk, meldenFehler, 1);
-verbinde(meldenInversionFertig, fahrzeugliste);
-verbinde(fahrzeugliste, nhtsaFahrzeuge);
-verbinde(nhtsaFahrzeuge, sammeln);
-verbinde(sammeln, nhtsaReferenz);
-verbinde(nhtsaReferenz, zuordnen);
-verbinde(zuordnen, meldenRueckrufFertig);
-verbinde(meldenRueckrufFertig, risiko);
-verbinde(risiko, meldenWartet);
+verbinde(meldenEingang, nhtsa);
+verbinde(nhtsa, abrufAuswerten);
+verbinde(abrufAuswerten, liveDa);
+verbinde(liveDa, cacheSpeichern, 0);
+verbinde(liveDa, cacheNoetig, 1);
+verbinde(cacheSpeichern, bereit);
+verbinde(cacheNoetig, cacheLesen, 0);
+verbinde(cacheNoetig, meldenFehler, 1);
+verbinde(cacheLesen, cacheAuswerten);
+verbinde(cacheAuswerten, cacheOk);
+verbinde(cacheOk, bereit, 0);
+verbinde(cacheOk, meldenFehler, 1);
+verbinde(bereit, meldenAbruf);
+verbinde(meldenAbruf, pakete);
+verbinde(pakete, geminiEinordnung);
+verbinde(geminiEinordnung, einordnungAuswerten);
+verbinde(einordnungAuswerten, einordnungOk);
+verbinde(einordnungOk, meldenEinordnung, 0);
+verbinde(einordnungOk, meldenFehler, 1);
+verbinde(meldenEinordnung, buendeln);
+verbinde(buendeln, buendelDa);
+verbinde(buendelDa, meldenWartet, 0);
+verbinde(buendelDa, meldenKeine, 1);
 verbinde(meldenWartet, warten);
-verbinde(warten, protokoll);
-verbinde(meldenKeine, protokoll);
-verbinde(protokoll, protokollOk);
-verbinde(protokollOk, alsDatei, 0);
-verbinde(protokollOk, meldenFehler, 1);
-verbinde(alsDatei, speichern);
-verbinde(speichern, meldenFertig);
+verbinde(warten, bericht);
+verbinde(meldenKeine, bericht);
+verbinde(bericht, berichtOk);
+verbinde(berichtOk, protokollDatei, 0);
+verbinde(berichtOk, meldenFehler, 1);
+verbinde(protokollDatei, protokollSpeichern);
+verbinde(protokollSpeichern, berichtZurueck);
+verbinde(berichtZurueck, berichtDatei);
+verbinde(berichtDatei, berichtSpeichern);
+verbinde(berichtSpeichern, meldenFertig);
 
 // Notizen im Editor
-const notiz = (name, position, breite, hoehe, text, farbe = 7) =>
-  neu(name, 'n8n-nodes-base.stickyNote', 1, position, { content: text, height: hoehe, width: breite, color: farbe });
-
-notiz('Notiz Überblick', [X(0), Y - 520], 1100, 230,
-  '## Invertix Review Pipeline\nEntwurf prüfen, invertieren, Rückrufe suchen, bewerten, **Mensch entscheidet**, protokollieren.\n\n' +
+const notiz = (name, position, breite, hoehe, text, farbe = 7) => neu(name, 'n8n-nodes-base.stickyNote', 1, position, { content: text, height: hoehe, width: breite, color: farbe });
+notiz('Notiz Überblick', [X(0), Y - 560], 1300, 230,
+  '## Beschwerde-Radar (Honberg Motors, HMI-Entwicklung)\nNHTSA-Beschwerden abrufen, mit Gemini einordnen, zu Bündeln zusammenfassen, **Mensch gibt frei**, Bericht und Protokoll schreiben.\n\n' +
   'Jeder Schritt meldet seinen Stand über **Melden: …** an das Dashboard. Gemini braucht `GEMINI_API_KEY` in der `.env`.\n' +
-  'Der Workflow wird mit `npm run workflow` aus `n8n/code` und dem Prüfkatalog erzeugt. Änderungen dort machen, nicht hier.');
-notiz('Notiz Mensch', [X(20), Y - 330], 640, 110,
-  '## Human-in-the-Loop\nDer Workflow wartet hier, bis im Dashboard **jeder** Befund bestätigt oder verworfen wurde. Ohne Entscheidung wird nichts gespeichert.', 4);
-notiz('Notiz Referenzfall', [X(14), Y - 400], 600, 130,
-  '## Rückrufsuche\nSuchraum: Fahrzeuge aus `SUCHFAHRZEUGE`. Ein Befund bekommt nur dann einen Rückruf, wenn mindestens zwei Suchbegriffe der KI darin vorkommen.\n' +
-  `Der **Referenzfall ${REFERENZFALL.kampagne}** wird über seine Nummer abgerufen und nie als Suchtreffer ausgegeben.`, 5);
-notiz('Notiz Ausweich-KI', [X(3), Y + 300], 560, 100,
-  '## Ausweich-KI (noch nicht gebaut)\nPlatzhalter für Ollama, falls Gemini ausfällt. Deaktiviert und nicht verbunden.', 6);
+  'Der Workflow wird mit `npm run workflow` aus `n8n/code` und `src/gemeinsam/radar.ts` erzeugt. Änderungen dort machen, nicht hier.');
+notiz('Notiz Zwischenspeicher', [X(6), Y + 150], 900, 120, '## Zwischenspeicher\nGelingt der Abruf, wird er lokal gespeichert (Ordner `cache/`). Fällt die NHTSA aus, nutzt der Workflow den letzten Abruf, und das Dashboard zeigt „Zwischengespeicherte Daten vom …“.', 5);
+notiz('Notiz Mensch', [X(20), Y - 410], 640, 110, '## Human-in-the-Loop\nDer Workflow wartet hier, bis im Dashboard **jedes** Bündel bestätigt, geändert oder verworfen wurde. Nur freigegebene Bündel kommen in den Bericht.', 4);
+notiz('Notiz Einordnung', [X(13), Y - 330], 640, 110, '## Einordnung in Paketen\nZehn Beschwerden je Gemini-Aufruf, damit die kostenlose Stufe reicht. Jede Antwort wird gegen das Schema geprüft. Ist sie nicht eindeutig, bricht der Lauf mit Meldung ab.', 6);
 
 const workflow = {
-  id: 'InvertixReview01',
-  name: 'Invertix Review Pipeline',
+  id: 'BeschwerdeRadar01',
+  name: 'Beschwerde-Radar',
   nodes: knoten,
   connections: verbindungen,
   pinData: {},
@@ -303,6 +206,5 @@ const workflow = {
   meta: { templateCredsSetupCompleted: true },
 };
 
-const ziel = path.join(wurzel, 'n8n', 'workflow.json');
-writeFileSync(ziel, JSON.stringify(workflow, null, 2) + '\n', 'utf-8');
-console.log(`n8n/workflow.json geschrieben: ${knoten.length} Knoten, ${KATALOG.length} Vorgaben im Prüfkatalog.`);
+writeFileSync(path.join(wurzel, 'n8n', 'workflow.json'), JSON.stringify(workflow, null, 2) + '\n', 'utf-8');
+console.log(`n8n/workflow.json geschrieben: ${knoten.length} Knoten.`);

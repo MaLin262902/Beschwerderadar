@@ -6,7 +6,7 @@ import type { Lauf } from '../gemeinsam/typen';
 const TAKT_MS = 800;
 /** Wie lange ohne neue Meldung von n8n, bevor das Dashboard eine Störung anzeigt. */
 const STILL_ANFANG_MS = 30_000;
-const STILL_LAUFEND_MS = 150_000;
+const STILL_LAUFEND_MS = 240_000;
 
 export interface LaufAnsicht {
   lauf: Lauf | null;
@@ -45,11 +45,11 @@ export function useLauf(runId: string | null): LaufAnsicht {
           return;
         }
         const still = Date.now() - letzteAenderung;
-        const grenze = l.schritte.hochgeladen === 'offen' ? STILL_ANFANG_MS : STILL_LAUFEND_MS;
+        const grenze = l.schritte.abruf === 'offen' ? STILL_ANFANG_MS : STILL_LAUFEND_MS;
         if (!l.warteAufFreigabe && !l.freigabeGesendet && still > grenze) {
           setStoerung(
-            l.schritte.hochgeladen === 'offen'
-              ? 'n8n hat den Entwurf nicht bestätigt. Läuft n8n, und ist der Workflow veröffentlicht?'
+            l.schritte.abruf === 'offen'
+              ? 'n8n hat den Abruf nicht bestätigt. Läuft n8n, und ist der Workflow veröffentlicht?'
               : `Seit ${Math.round(still / 1000)} Sekunden keine Rückmeldung von n8n. Der Workflow hängt oder wurde beendet.`,
           );
         } else {

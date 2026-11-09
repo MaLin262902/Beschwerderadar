@@ -1,4 +1,4 @@
-// Gemeinsame Hilfsfunktionen. Der Generator (scripts/baue-workflow.mjs) stellt sie jedem Code-Knoten voran.
+// Gemeinsame Hilfsfunktionen. Der Generator (scripts/baue-workflow.mjs) stellt sie jedem Code-Knoten voran, der sie braucht.
 
 /** Fehler-Ergebnis, das über den Zweig „nein“ an den Knoten „Melden: Fehler“ geht. */
 function fehlerErgebnis(eingabe, schritt, text) {
@@ -38,23 +38,4 @@ function geminiDaten(antwort) {
   } catch (e) {
     return { fehler: 'Die Antwort von Gemini ist kein gültiges JSON.' };
   }
-}
-
-const istText = (x) => typeof x === 'string' && x.trim().length > 0;
-const istGanzzahl = (x, von, bis) => Number.isInteger(x) && x >= von && x <= bis;
-
-/** NHTSA-Datensatz in die Form des Dashboards bringen. */
-function mappeRueckruf(r, fahrzeug) {
-  const kampagne = String(r.NHTSACampaignNumber || '');
-  return {
-    kampagne,
-    hersteller: String(r.Manufacturer || r.Make || ''),
-    fahrzeug: fahrzeug || [r.Make, r.Model, r.ModelYear].filter(Boolean).join(' '),
-    komponente: String(r.Component || ''),
-    zusammenfassung: String(r.Summary || ''),
-    folge: String(r.Consequence || ''),
-    betroffeneFahrzeuge: typeof r.PotentialNumberofUnitsAffected === 'number' ? r.PotentialNumberofUnitsAffected : null,
-    datum: String(r.ReportReceivedDate || ''),
-    url: 'https://www.nhtsa.gov/recalls?nhtsaId=' + kampagne.slice(0, 6),
-  };
 }

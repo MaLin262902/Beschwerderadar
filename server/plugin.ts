@@ -1,13 +1,15 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import path from 'node:path';
 import type { Plugin } from 'vite';
-import { neuerLauf, pruefeFreigabe, pruefeMeldung, wendeMeldungAn } from '../src/gemeinsam/lauf';
+import { istFahrzeug, neuerLauf, pruefeMeldung, wendeMeldungAn } from '../src/gemeinsam/lauf';
+import { pruefeEntscheidungen } from '../src/gemeinsam/radar';
 import type { Lauf } from '../src/gemeinsam/typen';
 
 interface Eintrag {
   lauf: Lauf;
   /** Adresse, unter der der Wait-Knoten von n8n auf die Freigabe wartet. Bleibt in der Middleware. */
   resumeUrl: string | null;
-  bild: Buffer | null;
 }
 
 export interface ServerOptionen {
@@ -15,6 +17,8 @@ export interface ServerOptionen {
   n8nUrl: string;
   /** „webhook“ (veröffentlicht) oder „webhook-test“ (Testlauf im Editor) */
   webhookPfad: string;
+  /** Ordner für die zwischengespeicherten NHTSA-Abrufe */
+  cacheOrdner: string;
 }
 
 const MAX_LAEUFE = 20;
@@ -71,7 +75,7 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
               // Im Testmodus ist der Webhook nur nach "Execute workflow" im Editor registriert, das lässt sich nicht vorab prüfen.
               if (optionen.webhookPfad !== 'webhook') return antworten(res, 200, { erreichbar: true, workflowBereit: null });
               // Ein GET auf einen nur für POST registrierten Webhook antwortet anders als auf einen unbekannten Pfad.
-              const w = await fetch(new URL('/webhook/invertix-pruefung', n8n), { signal: AbortSignal.timeout(2000) });
+              const w = await fetch(new URL('/webhook/beschwerde-radar', n8n), { signal: AbortSignal.timeout(2000) });
               const text = await w.text();
               return antworten(res, 200, { erreichbar: true, workflowBereit: text.includes('not registered for GET') });
             } catch {
@@ -81,32 +85,39 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
 
           // POST /api/lauf: Lauf anlegen, bevor der Workflow gestartet wird
           if (req.method === 'POST' && teile[0] === 'lauf' && teile.length === 1) {
-            const body = JSON.parse(await lesen(req, 25_000_000));
-            if (typeof body.runId !== 'string' || !/^[\w-]{8,80}$/.test(body.runId)) {
-              return antworten(res, 400, { fehler: 'runId ungültig' });
-            }
-            const bild =
-              typeof body.bild === 'string' && body.bild.startsWith('data:image/png;base64,')
-                ? Buffer.from(body.bild.split(',')[1], 'base64')
-                : null;
-            const eingebaut = Array.isArray(body.eingebaut) ? body.eingebaut.filter((x: unknown) => typeof x === 'string') : [];
-            const lauf = neuerLauf(body.runId, String(body.beschreibung ?? ''), eingebaut, bild !== null);
-            laeufe.set(lauf.runId, { lauf, resumeUrl: null, bild });
+            const body = JSON.parse(await lesen(req, 100_000));
+            if (typeof body.runId !== 'string' || !/^[\w-]{8,80}$/.test(body.runId)) return antworten(res, 400, { fehler: 'runId ungültig' });
+            if (!istFahrzeug(body.fahrzeug)) return antworten(res, 400, { fehler: 'Fahrzeug ungültig' });
+            const lauf = neuerLauf(body.runId, body.fahrzeug);
+            laeufe.set(lauf.runId, { lauf, resumeUrl: null });
             behalten();
             return antworten(res, 201, lauf);
           }
 
-          // GET /api/lauf/:id und /api/lauf/:id/bild
+          // GET /api/lauf/:id
           if (req.method === 'GET' && teile[0] === 'lauf' && teile[1]) {
             const eintrag = laeufe.get(teile[1]);
             if (!eintrag) return antworten(res, 404, { fehler: 'Lauf unbekannt' });
-            if (teile[2] === 'bild') {
-              if (!eintrag.bild) return antworten(res, 404, { fehler: 'Kein Bild' });
-              res.setHeader('Content-Type', 'image/png');
-              res.setHeader('Cache-Control', 'no-store');
-              return res.end(eintrag.bild);
-            }
             return antworten(res, 200, eintrag.lauf);
+          }
+
+          // GET/POST /api/cache/:schluessel: Zwischenspeicher der NHTSA-Abrufe (lokale JSON-Dateien)
+          if (teile[0] === 'cache' && teile[1] && /^[a-z0-9-]{3,80}$/.test(teile[1])) {
+            const datei = path.join(optionen.cacheOrdner, `${teile[1]}.json`);
+            if (req.method === 'POST') {
+              const body = JSON.parse(await lesen(req, 5_000_000));
+              if (!Array.isArray(body.beschwerden) || typeof body.abgerufenAm !== 'string') return antworten(res, 400, { fehler: 'Cache-Inhalt ungültig' });
+              mkdirSync(optionen.cacheOrdner, { recursive: true });
+              writeFileSync(datei, JSON.stringify(body, null, 2), 'utf-8');
+              return antworten(res, 200, { ok: true });
+            }
+            if (req.method === 'GET') {
+              try {
+                return antworten(res, 200, JSON.parse(readFileSync(datei, 'utf-8')));
+              } catch {
+                return antworten(res, 404, { fehler: 'Kein Zwischenspeicher für dieses Fahrzeug' });
+              }
+            }
           }
 
           // POST /api/callback: Rückmeldung eines n8n-Knotens
@@ -123,11 +134,11 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
           if (req.method === 'POST' && teile[0] === 'freigabe' && teile[1]) {
             const eintrag = laeufe.get(teile[1]);
             if (!eintrag) return antworten(res, 404, { fehler: 'Lauf unbekannt' });
-            if (!eintrag.lauf.warteAufFreigabe || !eintrag.resumeUrl || !eintrag.lauf.befunde) {
+            if (!eintrag.lauf.warteAufFreigabe || !eintrag.resumeUrl || !eintrag.lauf.buendel) {
               return antworten(res, 409, { fehler: 'Der Workflow wartet gerade nicht auf eine Freigabe.' });
             }
             const body = JSON.parse(await lesen(req, 1_000_000));
-            const geprueft = pruefeFreigabe(eintrag.lauf.befunde, body.entscheidungen);
+            const geprueft = pruefeEntscheidungen(eintrag.lauf.buendel, body.entscheidungen);
             if (!geprueft.ok) return antworten(res, 400, { fehler: geprueft.fehler });
             // Nur Pfad und Abfrage der Adresse übernehmen; der Rechner ist immer das konfigurierte n8n.
             const ziel = new URL(eintrag.resumeUrl);
@@ -137,7 +148,7 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
               antwort = await fetch(resume, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ runId: eintrag.lauf.runId, entscheidungen: geprueft.wert }),
+                body: JSON.stringify({ runId: eintrag.lauf.runId, entscheidungen: geprueft.entscheidungen }),
                 signal: AbortSignal.timeout(15000),
               });
             } catch (e) {

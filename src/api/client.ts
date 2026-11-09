@@ -1,4 +1,4 @@
-import type { Entscheidung, Lauf } from '../gemeinsam/typen';
+import type { Entscheidung, Fahrzeug, Lauf } from '../gemeinsam/typen';
 
 /** „webhook“ für den veröffentlichten Workflow, „webhook-test“ für den Testlauf im n8n-Editor. */
 const WEBHOOK_PFAD: string = import.meta.env.VITE_N8N_WEBHOOK_PFAD || 'webhook';
@@ -6,11 +6,7 @@ const ZEITLIMIT_START_MS = 20_000;
 
 export interface Start {
   runId: string;
-  /** PNG als Data-URL */
-  bild: string;
-  beschreibung: string;
-  /** Im Cockpit Lab invertierte Vorgaben. Gehen nur ins Protokoll, nie an die KI. */
-  eingebaut: string[];
+  fahrzeug: Fahrzeug;
 }
 
 async function lesenFehler(r: Response): Promise<string> {
@@ -59,16 +55,10 @@ export async function starteLauf(start: Start): Promise<void> {
 
   let antwort: Response;
   try {
-    antwort = await fetch(`/n8n/${WEBHOOK_PFAD}/invertix-pruefung`, {
+    antwort = await fetch(`/n8n/${WEBHOOK_PFAD}/beschwerde-radar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        runId: start.runId,
-        callbackUrl: `${window.location.origin}/api/callback`,
-        bild: start.bild,
-        beschreibung: start.beschreibung,
-        eingebaut: start.eingebaut,
-      }),
+      body: JSON.stringify({ runId: start.runId, callbackUrl: `${window.location.origin}/api/callback`, fahrzeug: start.fahrzeug }),
       signal: AbortSignal.timeout(ZEITLIMIT_START_MS),
     });
   } catch {
@@ -81,7 +71,7 @@ export async function starteLauf(start: Start): Promise<void> {
         : 'n8n kennt den Webhook nicht. Ist der Workflow importiert und veröffentlicht (README)?',
     );
   }
-  if (!antwort.ok) throw new Error(`n8n hat den Entwurf abgelehnt: ${await lesenFehler(antwort)}`);
+  if (!antwort.ok) throw new Error(`n8n hat den Abruf abgelehnt: ${await lesenFehler(antwort)}`);
 }
 
 export async function holeLauf(runId: string): Promise<Lauf> {
@@ -98,5 +88,3 @@ export async function sendeFreigabe(runId: string, entscheidungen: Entscheidung[
   });
   if (!r.ok) throw new Error(await lesenFehler(r));
 }
-
-export const bildUrl = (runId: string) => `/api/lauf/${encodeURIComponent(runId)}/bild`;
