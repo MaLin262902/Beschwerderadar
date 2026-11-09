@@ -119,6 +119,9 @@ Ein Neuladen der Seite behält den Lauf (Adresse `?lauf=…`). Noch nicht abgesc
   Labels in getrennten Bündeln landen. Das Label wird nur bei Groß-/Kleinschreibung und Satzzeichen vereinheitlicht.
 - Die Bündel fassen die Kurzfassungen der KI zusammen (die ersten drei, der Rest steht in den Originaltexten); es gibt keine zweite
   KI-Zusammenfassung je Bündel.
+- Gemini hat im ersten echten Lauf bei einem Paket eine von zehn Beschwerden ausgelassen. Der Workflow brach korrekt mit Meldung ab. Die Anfrage verlangt
+  seitdem genau zehn Einträge (im Schema und im Text). Ob das reicht, zeigt der nächste echte Lauf; einfach „Neue Beschwerden abrufen“ erneut klicken, wenn es
+  wieder abbricht, und die Meldung notieren.
 - Nicht gebaut: Ausweich-KI mit Ollama, Trendansicht über Zeit.
 
 ## Ordner
