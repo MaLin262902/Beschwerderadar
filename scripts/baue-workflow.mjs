@@ -90,8 +90,8 @@ const gemini = (name, position) =>
       jsonBody: '={{ JSON.stringify($json.anfrage) }}',
       options: { timeout: 90000 },
     },
-    // Bei Fehlern (Zeitüberschreitung, 429, 5xx, Überlastung) bis zu viermal versuchen, dann übernimmt der Auswerte-Knoten mit einer klaren Meldung.
-    { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000, onError: 'continueRegularOutput' },
+    // Bei Fehlern (Zeitüberschreitung, 429, 5xx, Überlastung) bis zu fünfmal versuchen, dann übernimmt der Auswerte-Knoten mit einer klaren Meldung.
+    { retryOnFail: true, maxTries: 5, waitBetweenTries: 5000, onError: 'continueRegularOutput' },
   );
 
 const NHTSA = "($env.NHTSA_BASE_URL || 'https://api.nhtsa.gov')";

@@ -12,7 +12,7 @@ if (teil.teilweise) {
   const teile = teileInPakete(teil.fehlend, PAKETGROESSE);
   for (let i = 0; i < nachfragen.length; i++) {
     const g = geminiDaten(antworten[i].json);
-    if (g.fehler) return fehlerErgebnis(bereit, 'einordnung', 'Nachfrage zu ausgelassenen Beschwerden: ' + g.fehler);
+    if (g.fehler) return fehlerErgebnis(bereit, 'einordnung', 'Auch die zweite Runde war nicht erfolgreich: ' + g.fehler);
     const p = pruefeEinordnungen(teile[i], g.daten);
     if (!p.ok) return fehlerErgebnis(bereit, 'einordnung', 'Auch die Nachfrage zu ausgelassenen Beschwerden war nicht eindeutig: ' + p.fehler);
     einordnungen.push(...p.einordnungen);

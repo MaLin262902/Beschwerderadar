@@ -1,5 +1,5 @@
 // Schritt 2b: Jede Paket-Antwort gegen das Schema prüfen. Ist etwas nicht eindeutig (unbekannte Kategorie, Widerspruch, doppelte Beschwerde),
-// bricht der Lauf mit klarer Meldung ab. Fehlende Beschwerden sind der eine Fall, der nachgefragt wird (Knoten "Nachfrage vorbereiten").
+// bricht der Lauf mit klarer Meldung ab. Ausgelassene Beschwerden und ausgefallene Aufrufe werden in einer zweiten Runde nachgefragt (Knoten "Nachfrage vorbereiten").
 const bereit = $('Beschwerden bereit').first().json;
 const pakete = $('Pakete bilden').all();
 const antworten = $input.all();
@@ -13,7 +13,14 @@ const einordnungen = [];
 const fehlend = [];
 for (let i = 0; i < pakete.length; i++) {
   const g = geminiDaten(antworten[i].json);
-  if (g.fehler) return fehlerErgebnis(bereit, 'einordnung', 'Paket ' + (i + 1) + ' von ' + pakete.length + ': ' + g.fehler);
+  if (g.fehler) {
+    // Ausfall oder Überlastung von Gemini ist kein Fehler der Antwort: Das ganze Paket geht in die zweite Runde (Nachfrage mit eigenen Wiederholungen).
+    if (/Aufruf fehlgeschlagen|keine Antwort/.test(g.fehler)) {
+      fehlend.push(...teile[i].map((b) => b.odiNumber));
+      continue;
+    }
+    return fehlerErgebnis(bereit, 'einordnung', 'Paket ' + (i + 1) + ' von ' + pakete.length + ': ' + g.fehler);
+  }
   const t = pruefeEinordnungenTeil(teile[i], g.daten);
   if (t.fehler) {
     const geliefert = ((g.daten && g.daten.einordnungen) || []).map((e) => (e ? e.odiNumber : '?')).join(', ');

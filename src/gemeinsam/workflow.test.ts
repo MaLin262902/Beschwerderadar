@@ -138,6 +138,16 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
     expect(v.einordnungen.map((e: Json) => e.odiNumber)).toEqual(beschwerden.map((b) => b.odiNumber));
   });
 
+  it('ein ausgefallener Gemini-Aufruf schickt das ganze Paket in die zweite Runde, statt den Lauf abzubrechen', () => {
+    const teil = auswerten([{ error: { message: 'This model is currently experiencing high demand.' } }, antwort(pakete[1]), antwort(pakete[2])]);
+    expect(teil).toMatchObject({ ok: true, teilweise: true });
+    expect(teil.fehlend.map((x: Json) => x.odiNumber)).toEqual(beschwerden.slice(0, 10).map((x) => x.odiNumber));
+    expect(teil.einordnungen).toHaveLength(13);
+    const v = vollstaendig(teil, [{ error: { message: 'immer noch überlastet' } }]);
+    expect(v.ok).toBe(false);
+    expect(v.fehler).toContain('Auch die zweite Runde war nicht erfolgreich');
+  });
+
   it('fehlt eine Beschwerde auch nach der Nachfrage, ist das ein Fehler', () => {
     const teil = auswerten(pakete.map((p, i) => antwort(p, (e, k) => (i === 1 && k === 4 ? null : e))));
     const v = vollstaendig(teil, [antwort([], () => null)]);
