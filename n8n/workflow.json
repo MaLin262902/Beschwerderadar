@@ -339,13 +339,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.anfrage) }}",
         "options": {
-          "timeout": 90000,
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 1500
-            }
-          }
+          "timeout": 90000
         }
       },
       "id": "0d865654-a191-6985-0e3a-622c19c0ca78",
@@ -353,13 +347,41 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        4160,
-        140
+        4260,
+        280
       ],
       "retryOnFail": true,
       "maxTries": 4,
       "waitBetweenTries": 5000,
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "d461cc49-2dd4-b53b-864f-f844fac247a3",
+      "name": "Pakete einzeln abfragen",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        4160,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "5fc10b7c-9faa-95d2-6717-16e592835e06",
+      "name": "Nachfragen einzeln abfragen",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        5560,
+        320
+      ]
     },
     {
       "parameters": {
@@ -472,13 +494,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.anfrage) }}",
         "options": {
-          "timeout": 90000,
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 1500
-            }
-          }
+          "timeout": 90000
         }
       },
       "id": "03a66e1b-a6a2-c104-0c8c-7685fd46c852",
@@ -486,8 +502,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        5560,
-        320
+        5660,
+        460
       ],
       "retryOnFail": true,
       "maxTries": 4,
@@ -592,13 +608,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.anfrage) }}",
         "options": {
-          "timeout": 90000,
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 1500
-            }
-          }
+          "timeout": 90000
         }
       },
       "id": "8e747819-6c93-a518-9ef3-8582d79d678f",
@@ -1177,6 +1187,24 @@
       "main": [
         [
           {
+            "node": "Pakete einzeln abfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pakete einzeln abfragen": {
+      "main": [
+        [
+          {
+            "node": "Einordnung auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Gemini: Einordnung",
             "type": "main",
             "index": 0
@@ -1188,7 +1216,7 @@
       "main": [
         [
           {
-            "node": "Einordnung auswerten",
+            "node": "Pakete einzeln abfragen",
             "type": "main",
             "index": 0
           }
@@ -1246,6 +1274,24 @@
       "main": [
         [
           {
+            "node": "Nachfragen einzeln abfragen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nachfragen einzeln abfragen": {
+      "main": [
+        [
+          {
+            "node": "Einordnung vollständig",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Gemini: Nachfrage",
             "type": "main",
             "index": 0
@@ -1257,7 +1303,7 @@
       "main": [
         [
           {
-            "node": "Einordnung vollständig",
+            "node": "Nachfragen einzeln abfragen",
             "type": "main",
             "index": 0
           }

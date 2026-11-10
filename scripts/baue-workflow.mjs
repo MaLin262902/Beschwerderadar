@@ -73,7 +73,7 @@ const melden = (name, position, jsonBody = '={{ JSON.stringify($json.meldung) }}
 const GEMINI_URL =
   "={{ ($env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + ($env.GEMINI_MODEL || 'gemini-3.5-flash-lite') + ':generateContent' }}";
 
-/** Ein Aufruf je Paket, nacheinander mit kurzer Pause (RPM-Limit der kostenlosen Stufe). */
+/** Ein Aufruf je Paket. Läuft in einer Schleife (siehe `schleife`), damit n8n jedes Paket einzeln wiederholt, wenn es scheitert. */
 const gemini = (name, position) =>
   neu(
     name,
@@ -88,7 +88,7 @@ const gemini = (name, position) =>
       sendBody: true,
       specifyBody: 'json',
       jsonBody: '={{ JSON.stringify($json.anfrage) }}',
-      options: { timeout: 90000, batching: { batch: { batchSize: 1, batchInterval: 1500 } } },
+      options: { timeout: 90000 },
     },
     // Bei Fehlern (Zeitüberschreitung, 429, 5xx, Überlastung) bis zu viermal versuchen, dann übernimmt der Auswerte-Knoten mit einer klaren Meldung.
     { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000, onError: 'continueRegularOutput' },
@@ -119,12 +119,16 @@ const cacheOk = wenn('Zwischenspeicher gültig?', [X(10), Y + 40]);
 const bereit = code('Beschwerden bereit', [X(11), Y - 160], 'beschwerden-bereit.js');
 const meldenAbruf = melden('Melden: Abruf fertig', [X(12), Y - 160]);
 const pakete = code('Pakete bilden', [X(13), Y - 160], 'pakete-bilden.js');
-const geminiEinordnung = gemini('Gemini: Einordnung', [X(14), Y - 160]);
+const geminiEinordnung = gemini('Gemini: Einordnung', [X(14) + 100, Y - 20]);
+// n8n prüft bei „Wiederholen“ nur das erste Ergebnis eines Knotens. Läuft jedes Paket als eigener Durchlauf, wird jedes einzeln wiederholt.
+const schleife = (name, position) => neu(name, 'n8n-nodes-base.splitInBatches', 3, position, { batchSize: 1, options: {} });
+const paketSchleife = schleife('Pakete einzeln abfragen', [X(14), Y - 160]);
+const nachfrageSchleife = schleife('Nachfragen einzeln abfragen', [X(19), Y + 20]);
 const einordnungAuswerten = code('Einordnung auswerten', [X(15), Y - 160], 'einordnung-auswerten.js');
 const einordnungOk = wenn('Einordnung gültig?', [X(16), Y - 160]);
 const nachfrageNoetig = wenn('Nachfrage nötig?', [X(17), Y - 160], '={{ $json.teilweise }}');
 const nachfrageVorbereiten = code('Nachfrage vorbereiten', [X(18), Y + 20], 'nachfrage-vorbereiten.js');
-const geminiNachfrage = gemini('Gemini: Nachfrage', [X(19), Y + 20]);
+const geminiNachfrage = gemini('Gemini: Nachfrage', [X(19) + 100, Y + 160]);
 const einordnungVollstaendig = code('Einordnung vollständig', [X(20), Y - 160], 'einordnung-vollstaendig.js');
 const einordnungVollOk = wenn('Einordnung vollständig?', [X(21), Y - 160]);
 const meldenEinordnung = melden('Melden: Einordnung fertig', [X(22), Y - 160]);
@@ -173,15 +177,19 @@ verbinde(cacheOk, bereit, 0);
 verbinde(cacheOk, meldenFehler, 1);
 verbinde(bereit, meldenAbruf);
 verbinde(meldenAbruf, pakete);
-verbinde(pakete, geminiEinordnung);
-verbinde(geminiEinordnung, einordnungAuswerten);
+verbinde(pakete, paketSchleife);
+verbinde(paketSchleife, geminiEinordnung, 1);
+verbinde(geminiEinordnung, paketSchleife);
+verbinde(paketSchleife, einordnungAuswerten, 0);
 verbinde(einordnungAuswerten, einordnungOk);
 verbinde(einordnungOk, nachfrageNoetig, 0);
 verbinde(einordnungOk, meldenFehler, 1);
 verbinde(nachfrageNoetig, nachfrageVorbereiten, 0);
 verbinde(nachfrageNoetig, einordnungVollstaendig, 1);
-verbinde(nachfrageVorbereiten, geminiNachfrage);
-verbinde(geminiNachfrage, einordnungVollstaendig);
+verbinde(nachfrageVorbereiten, nachfrageSchleife);
+verbinde(nachfrageSchleife, geminiNachfrage, 1);
+verbinde(geminiNachfrage, nachfrageSchleife);
+verbinde(nachfrageSchleife, einordnungVollstaendig, 0);
 verbinde(einordnungVollstaendig, einordnungVollOk);
 verbinde(einordnungVollOk, meldenEinordnung, 0);
 verbinde(einordnungVollOk, meldenFehler, 1);
