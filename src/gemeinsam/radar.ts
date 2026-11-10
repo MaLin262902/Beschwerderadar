@@ -20,12 +20,16 @@ export const KEIN_BEDIENPROBLEM = 'Kein Bedienproblem';
 export const MAX_BESCHWERDEN = 50;
 export const PAKETGROESSE = 10;
 
-/** Fahrzeuge zur Auswahl im Dashboard. Das erste ist die Voreinstellung. */
+/**
+ * Fahrzeuge zur Auswahl im Dashboard. Das erste ist die Voreinstellung: Beim Tesla Model 3 2023 stehen unter den neuesten 50 Beschwerden viele zu
+ * Assistenzsystemen und Warnungen, die sich zu echten Bündeln zusammenfassen lassen (Probelauf: 26 Bedienprobleme, 12 Bündel). Beim Mach-E 2022
+ * waren es 10 Bedienprobleme in 10 verschiedenen Bündeln.
+ */
 export const FAHRZEUGE: Fahrzeug[] = [
+  { make: 'Tesla', model: 'Model 3', modelYear: 2023 },
   { make: 'Ford', model: 'Mustang Mach-E', modelYear: 2022 },
   { make: 'Volkswagen', model: 'ID.4', modelYear: 2022 },
   { make: 'Hyundai', model: 'Ioniq 5', modelYear: 2023 },
-  { make: 'Tesla', model: 'Model 3', modelYear: 2023 },
   { make: 'Toyota', model: 'RAV4', modelYear: 2023 },
   { make: 'Chevrolet', model: 'Bolt EV', modelYear: 2022 },
 ];

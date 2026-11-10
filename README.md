@@ -74,7 +74,7 @@ npm run dev
 
 ## Demo in 5 Schritten
 
-1. Fahrzeug wählen (Voreinstellung Ford Mustang Mach-E 2022) und **„Neue Beschwerden abrufen“** klicken.
+1. Fahrzeug wählen (Voreinstellung Tesla Model 3 2023) und **„Neue Beschwerden abrufen“** klicken.
 2. Die fünf Schritte laufen live durch. Rechts daneben im n8n-Editor ist der Workflow zu sehen (unter *Executions* der Lauf).
 3. Die **Bündelliste** nach Anzahl ansehen: Unfall-Kennzeichnung, deutsche Zusammenfassung, aufklappbare Originaltexte mit NHTSA-Nummer.
 4. Ein Bündel bestätigen, bei einem die Kategorie ändern, eines verwerfen, dann **„Freigabe abschließen“**.
@@ -87,7 +87,7 @@ Vergleicht die manuelle Einordnung mit der KI: prozentuale Übereinstimmung und 
 ```powershell
 # 1. Erst einen Lauf im Dashboard machen. Der Export nimmt dieselben 50 Beschwerden aus dem Zwischenspeicher.
 npm run export-csv
-#    anderes Fahrzeug:  npm run export-csv -- --fahrzeug "Hyundai|Ioniq 5|2023"      frisch von der NHTSA: -- --live
+#    anderes Fahrzeug:  npm run export-csv -- --fahrzeug "Ford|Mustang Mach-E|2022"      frisch von der NHTSA: -- --live
 
 # 2. messung\beschwerden-<fahrzeug>.csv in Excel öffnen und die Spalten ausfüllen:
 #    "Bedienproblem (ja/nein)" und bei "ja" die Kategorie (erlaubte Werte: messung\kategorien.txt).
