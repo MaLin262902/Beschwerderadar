@@ -108,7 +108,7 @@ Beschwerden, die beide Seiten beurteilt haben. Kappa ist „nicht definiert“, 
 | `GEMINI_API_KEY` fehlt | Fehler im Schritt „Abruf“ mit Hinweis auf `.env` |
 | NHTSA nicht erreichbar | Zwischengespeicherte Daten vom …; ohne Zwischenspeicher eine klare Fehlermeldung |
 | Fahrzeug unbekannt | „Keine Beschwerden geliefert. Hersteller, Modell und Baujahr prüfen.“ |
-| Gemini ausgefallen oder überlastet | Zwei Versuche je Paket, dann Fehler im Schritt „Einordnung“ mit der Meldung von Gemini |
+| Gemini ausgefallen oder überlastet | Bis zu vier Versuche je Aufruf, dann Fehler im Schritt „Einordnung“ mit der Meldung von Gemini |
 | KI-Antwort nicht eindeutig | Fehler mit Angabe, was nicht stimmt (Paket, Beschwerde-Nummer) |
 | n8n meldet länger nichts | Störungsmeldung (30 s am Anfang, sonst 4 Minuten) |
 | Freigabe unvollständig | Die Middleware lehnt ab, solange nicht jedes Bündel entschieden ist |

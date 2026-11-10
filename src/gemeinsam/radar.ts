@@ -92,22 +92,25 @@ export function pruefeEinordnungenTeil(paket: Beschwerde[], antwort: unknown): {
   const probleme: string[] = [];
   const fehlend: number[] = [];
   const ergebnis: Einordnung[] = [];
-  const nummern = new Set(paket.map((b) => b.odiNumber));
-  for (const b of paket) {
-    const treffer = (liste as Record<string, unknown>[]).filter((e) => e && e.odiNumber === b.odiNumber);
+  // Gemini bekommt nur die laufende Nummer im Paket (1 bis n) und nicht die lange NHTSA-Nummer: Beim Abschreiben langer Nummern
+  // fehlen der KI gelegentlich Ziffern. Die NHTSA-Nummer ordnet dieser Code zu.
+  paket.forEach((b, index) => {
+    const nr = index + 1;
+    const treffer = (liste as Record<string, unknown>[]).filter((e) => e && e.nr === nr);
     if (treffer.length === 0) {
       fehlend.push(b.odiNumber);
-      continue;
+      return;
     }
     if (treffer.length > 1) {
-      probleme.push(`Beschwerde ${b.odiNumber} kommt mehrfach vor`);
-      continue;
+      probleme.push(`Nr. ${nr} (NHTSA ${b.odiNumber}) kommt mehrfach vor`);
+      return;
     }
     const e = treffer[0];
-    if (typeof e.bedienproblem !== 'boolean') probleme.push(`${b.odiNumber}: "bedienproblem" ist kein Ja/Nein`);
-    else if (!KATEGORIEN.includes(e.kategorie as string)) probleme.push(`${b.odiNumber}: Kategorie unbekannt`);
-    else if (e.bedienproblem === (e.kategorie === KEIN_BEDIENPROBLEM)) probleme.push(`${b.odiNumber}: Bedienproblem und Kategorie widersprechen sich`);
-    else if (![e.label, e.kurzfassung, e.begruendung].every(istText)) probleme.push(`${b.odiNumber}: Label, Kurzfassung oder Begründung fehlt`);
+    const wo = `Nr. ${nr} (NHTSA ${b.odiNumber})`;
+    if (typeof e.bedienproblem !== 'boolean') probleme.push(`${wo}: "bedienproblem" ist kein Ja/Nein`);
+    else if (!KATEGORIEN.includes(e.kategorie as string)) probleme.push(`${wo}: Kategorie unbekannt`);
+    else if (e.bedienproblem === (e.kategorie === KEIN_BEDIENPROBLEM)) probleme.push(`${wo}: Bedienproblem und Kategorie widersprechen sich`);
+    else if (![e.label, e.kurzfassung, e.begruendung].every(istText)) probleme.push(`${wo}: Label, Kurzfassung oder Begründung fehlt`);
     else {
       ergebnis.push({
         odiNumber: b.odiNumber,
@@ -118,8 +121,10 @@ export function pruefeEinordnungenTeil(paket: Beschwerde[], antwort: unknown): {
         begruendung: (e.begruendung as string).trim(),
       });
     }
+  });
+  if ((liste as Record<string, unknown>[]).some((e) => !e || !Number.isInteger(e.nr) || (e.nr as number) < 1 || (e.nr as number) > paket.length)) {
+    probleme.push(`Die KI hat einen Eintrag mit einer Nummer außerhalb von 1 bis ${paket.length} geliefert`);
   }
-  if ((liste as Record<string, unknown>[]).some((e) => e && !nummern.has(e.odiNumber as number))) probleme.push('Die KI hat eine Beschwerde geliefert, die nicht im Paket war');
   return { fehler: probleme.length ? probleme.slice(0, 4).join('; ') + '.' : null, einordnungen: ergebnis, fehlend };
 }
 

@@ -60,7 +60,7 @@ describe('Beschwerden aus der NHTSA', () => {
 
 describe('pruefeEinordnungen', () => {
   const paket = [beschwerde(1), beschwerde(2)];
-  const gut = (odi: number, extra: object = {}) => ({ odiNumber: odi, bedienproblem: true, kategorie: KATEGORIEN[0], label: 'Anzeige fällt aus', kurzfassung: 'k', begruendung: 'b', ...extra });
+  const gut = (odi: number, extra: object = {}) => ({ nr: odi, bedienproblem: true, kategorie: KATEGORIEN[0], label: 'Anzeige fällt aus', kurzfassung: 'k', begruendung: 'b', ...extra });
 
   it('nimmt eine vollständige, widerspruchsfreie Antwort an', () => {
     const r = pruefeEinordnungen(paket, { einordnungen: [gut(1), gut(2, { bedienproblem: false, kategorie: 'Kein Bedienproblem' })] });
@@ -82,14 +82,14 @@ describe('pruefeEinordnungen', () => {
 
 describe('Teilweise Einordnung und Gruppierung', () => {
   const paket = [beschwerde(1), beschwerde(2), beschwerde(3)];
-  const gut = (odi: number) => ({ odiNumber: odi, bedienproblem: true, kategorie: KATEGORIEN[0], label: 'Anzeige fällt aus', kurzfassung: 'k', begruendung: 'b' });
+  const gut = (odi: number) => ({ nr: odi, bedienproblem: true, kategorie: KATEGORIEN[0], label: 'Anzeige fällt aus', kurzfassung: 'k', begruendung: 'b' });
 
   it('meldet ausgelassene Beschwerden getrennt von echten Fehlern', () => {
     const r = pruefeEinordnungenTeil(paket, { einordnungen: [gut(1), gut(3)] });
     expect(r).toMatchObject({ fehler: null, fehlend: [2] });
     expect(r.einordnungen.map((e) => e.odiNumber)).toEqual([1, 3]);
     expect(pruefeEinordnungenTeil(paket, { einordnungen: [gut(1), gut(1), gut(2), gut(3)] }).fehler).toContain('mehrfach');
-    expect(pruefeEinordnungenTeil(paket, { einordnungen: [gut(1), gut(2), gut(3), gut(9)] }).fehler).toContain('nicht im Paket');
+    expect(pruefeEinordnungenTeil(paket, { einordnungen: [gut(1), gut(2), gut(3), gut(9)] }).fehler).toContain('außerhalb von 1 bis 3');
     expect(pruefeEinordnungen(paket, { einordnungen: [gut(1), gut(3)] }).ok).toBe(false);
   });
 

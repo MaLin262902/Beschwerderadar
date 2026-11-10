@@ -8,9 +8,11 @@ let gruppen = [];
 if (bedien.length > 0) {
   const g = geminiDaten($input.first().json);
   if (g.fehler) return fehlerErgebnis(bereit, 'buendelung', 'Gruppierung: ' + g.fehler);
-  const p = pruefeGruppen(bedien, g.daten);
+  // Gemini arbeitet mit der laufenden Nr. (1 bis n), nicht mit den langen NHTSA-Nummern. Die Zuordnung zurück macht dieser Code.
+  const kurz = bedien.map((e, i) => ({ ...e, odiNumber: i + 1 }));
+  const p = pruefeGruppen(kurz, g.daten);
   if (!p.ok) return fehlerErgebnis(bereit, 'buendelung', 'Die KI-Antwort zur Gruppierung entspricht nicht dem Schema: ' + p.fehler);
-  gruppen = p.gruppen;
+  gruppen = p.gruppen.map((gr) => ({ label: gr.label, odiNummern: gr.odiNummern.map((n) => bedien[n - 1].odiNumber) }));
 }
 
 const buendel = bildeBuendel(bereit.beschwerden, ein.einordnungen, gruppen);

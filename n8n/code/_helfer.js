@@ -51,7 +51,7 @@ function baueEinordnungsAnfrage(paket) {
     'auch wenn dabei eine Warnleuchte aufleuchtet, die nur Begleitsymptom des Defekts ist.\n\n' +
     'Kategorien (nur diese, exakt so geschrieben):\n' + KATEGORIEN.map((k) => '- ' + k).join('\n') + '\n\n' +
     'Regeln:\n' +
-    '1. Genau ein Eintrag je Beschwerde, "odiNumber" exakt wie angegeben.\n' +
+    '1. Genau ein Eintrag je Beschwerde, "nr" exakt wie angegeben (die Nummer der Beschwerde im Paket, 1 bis ' + paket.length + ').\n' +
     '2. "kategorie" ist "' + KEIN_BEDIENPROBLEM + '" genau dann, wenn "bedienproblem" false ist.\n' +
     '3. "label": deutsch, zwei bis fünf Wörter, das konkrete Problem allgemein benannt (zum Beispiel "Touchscreen reagiert nicht" oder ' +
     '"Rückfahrkamera zeigt kein Bild"). Gleiche Probleme bekommen exakt dasselbe Label. ' +
@@ -72,14 +72,14 @@ function baueEinordnungsAnfrage(paket) {
         items: {
           type: 'object',
           properties: {
-            odiNumber: { type: 'integer' },
+            nr: { type: 'integer' },
             bedienproblem: { type: 'boolean' },
             kategorie: { type: 'string', enum: KATEGORIEN },
             label: { type: 'string' },
             kurzfassung: { type: 'string' },
             begruendung: { type: 'string' },
           },
-          required: ['odiNumber', 'bedienproblem', 'kategorie', 'label', 'kurzfassung', 'begruendung'],
+          required: ['nr', 'bedienproblem', 'kategorie', 'label', 'kurzfassung', 'begruendung'],
         },
       },
     },
@@ -87,9 +87,9 @@ function baueEinordnungsAnfrage(paket) {
   };
   const text =
     regeln +
-    'In diesem Paket sind genau ' + n + ' Beschwerden mit den Nummern ' + paket.map((b) => b.odiNumber).join(', ') +
+    'In diesem Paket sind genau ' + n + ' Beschwerden mit den Nummern 1 bis ' + n +
     '. Gib genau ' + n + ' Einträge aus, in dieser Reihenfolge, keinen mehr und keinen weniger.\n\n' +
-    paket.map((b) => '--- BESCHWERDE odiNumber: ' + b.odiNumber + ' ---\n' + b.text + '\n--- ENDE ---').join('\n\n');
+    paket.map((b, i) => '--- BESCHWERDE Nr. ' + (i + 1) + ' ---\n' + b.text + '\n--- ENDE ---').join('\n\n');
   return {
     contents: [{ role: 'user', parts: [{ text }] }],
     generationConfig: { temperature: 0.1, responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } } },
