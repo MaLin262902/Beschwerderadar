@@ -22,9 +22,11 @@ Dashboard (React)           Vite-Server                       n8n (lokal)
    deutlich **„Zwischengespeicherte Daten vom …“**.
 2. **Einordnung:** Gemini bewertet die Beschwerden in Paketen zu zehn (fünf Aufrufe statt 50, damit die kostenlose Stufe reicht):
    Bedienproblem ja oder nein, Kategorie aus fester Liste, deutsches Problem-Label, deutsche Kurzfassung, Begründung. Jede Antwort
-   wird gegen das Schema geprüft. **Ist sie nicht eindeutig, bricht der Lauf mit klarer Meldung ab. Es wird nichts geraten.**
-3. **Bündelung:** Gleiche Kategorie und gleiches Label ergeben ein Bündel. Die Zahl der Beschwerden und die davon mit Unfall,
-   Verletzten oder Toten kommen aus den NHTSA-Feldern, nicht von der KI.
+   wird gegen das Schema geprüft. Lässt Gemini eine Beschwerde aus (kommt gelegentlich vor), werden genau diese noch einmal abgefragt.
+   **Alles andere Unklare (erfundene Kategorie, Widerspruch, Lücke auch nach der Nachfrage) bricht den Lauf mit klarer Meldung ab. Es wird nichts geraten.**
+3. **Bündelung:** Ein weiterer Gemini-Aufruf fasst ähnliche Bedienprobleme zu Gruppen mit gemeinsamem Label zusammen (nur innerhalb einer
+   Kategorie; jede Beschwerde muss genau einmal vorkommen, sonst Fehler). Ein Bündel ist Kategorie plus Label. Die Zahl der Beschwerden und die
+   davon mit Unfall, Verletzten oder Toten kommen aus den NHTSA-Feldern, nicht von der KI.
 4. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt die Ingenieurin jedes Bündel, ändert die Kategorie oder verwirft es.
 5. **Bericht:** Nur freigegebene Bündel kommen in den Bericht (formatiertes HTML-Dokument, im Dashboard als Seite angezeigt, druck- und als PDF speicherbar). Das Protokoll enthält alle Bündel, die Einordnung jeder
    Beschwerde und die Korrekturen des Menschen.
@@ -44,7 +46,7 @@ Copy-Item .env.example .env
 
 In `.env` den Schlüssel bei `GEMINI_API_KEY=` eintragen (die Datei steht in `.gitignore`; der Schlüssel wird nur von n8n gelesen).
 Das Modell steht in `GEMINI_MODEL`, Voreinstellung `gemini-3.5-flash-lite`. Ob die kostenlose Stufe dafür reicht, zeigt AI Studio
-unter „Rate limits“. Ein Lauf braucht fünf Gemini-Aufrufe.
+unter „Rate limits“. Ein Lauf braucht sechs Gemini-Aufrufe (fünf Pakete, eine Gruppierung), bei ausgelassenen Beschwerden einen weiteren.
 
 ## n8n starten und Workflow importieren
 
@@ -115,13 +117,12 @@ Ein Neuladen der Seite behält den Lauf (Adresse `?lauf=…`). Noch nicht abgesc
 
 ## Grenzen
 
-- Bündel entstehen über das Label der KI. Pakete werden einzeln eingeordnet, deshalb kann dasselbe Problem unter leicht anderen
-  Labels in getrennten Bündeln landen. Das Label wird nur bei Groß-/Kleinschreibung und Satzzeichen vereinheitlicht.
-- Die Bündel fassen die Kurzfassungen der KI zusammen (die ersten drei, der Rest steht in den Originaltexten); es gibt keine zweite
-  KI-Zusammenfassung je Bündel.
-- Gemini hat im ersten echten Lauf bei einem Paket eine von zehn Beschwerden ausgelassen. Der Workflow brach korrekt mit Meldung ab. Die Anfrage verlangt
-  seitdem genau zehn Einträge (im Schema und im Text). Ob das reicht, zeigt der nächste echte Lauf; einfach „Neue Beschwerden abrufen“ erneut klicken, wenn es
-  wieder abbricht, und die Meldung notieren.
+- Wie gut die Bündel sind, hängt an der Gruppierung durch Gemini. Sie fasst vorsichtig zusammen; ähnliche, aber nicht gleiche Probleme bleiben
+  getrennt. Viele kleine Bündel sind dann ein ehrliches Ergebnis und kein Fehler.
+- Die Zusammenfassung je Bündel sind die Kurzfassungen der KI (die ersten drei, der Rest steht in den Originaltexten); es gibt keine
+  zweite KI-Zusammenfassung je Bündel.
+- Gemini lässt gelegentlich eine Beschwerde aus (in zwei von drei echten Läufen bei demselben Paket). Die Anfrage verlangt genau zehn Einträge, und
+  fehlende werden einmal nachgefragt. Bleibt eine Lücke, bricht der Lauf mit Meldung ab; dann einfach noch einmal abrufen.
 - Nicht gebaut: Ausweich-KI mit Ollama, Trendansicht über Zeit.
 
 ## Ordner

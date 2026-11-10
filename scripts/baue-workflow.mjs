@@ -20,15 +20,16 @@ const radarJs = transformSync(lies('src', 'gemeinsam', 'radar.ts'), { loader: 't
 const helfer = lies('n8n', 'code', '_helfer.js');
 
 const RADAR_NAMEN = [...radarJs.matchAll(/^(?:const|function)\s+([A-Za-z_]\w*)/gm)].map((m) => m[1]);
-const HELFER_NAMEN = ['fehlerErgebnis', 'geminiDaten'];
+const HELFER_NAMEN = ['fehlerErgebnis', 'geminiDaten', 'baueEinordnungsAnfrage'];
 
 /** Code eines Knotens: Fachlogik und Hilfsfunktionen nur, wenn der Knoten sie benutzt, dann der Knoten selbst. */
 function codeFuer(datei) {
   const koerper = lies('n8n', 'code', datei);
-  const nutzt = (namen) => namen.some((n) => new RegExp(`\\b${n}\\b`).test(koerper));
-  return [nutzt(RADAR_NAMEN) ? '// --- Fachlogik (src/gemeinsam/radar.ts) ---\n' + radarJs : '', nutzt(HELFER_NAMEN) ? helfer : '', koerper]
-    .filter(Boolean)
-    .join('\n\n');
+  const nutzt = (text, namen) => namen.some((n) => new RegExp(`\\b${n}\\b`).test(text));
+  const mitHelfer = nutzt(koerper, HELFER_NAMEN);
+  // Die Hilfsfunktionen benutzen selbst Fachlogik (zum Beispiel die Kategorien)
+  const mitRadar = nutzt(mitHelfer ? helfer + '\n' + koerper : koerper, RADAR_NAMEN);
+  return [mitRadar ? '// --- Fachlogik (src/gemeinsam/radar.ts) ---\n' + radarJs : '', mitHelfer ? helfer : '', koerper].filter(Boolean).join('\n\n');
 }
 
 // ---------- Hilfen zum Bauen der Knoten ----------
@@ -121,24 +122,32 @@ const pakete = code('Pakete bilden', [X(13), Y - 160], 'pakete-bilden.js');
 const geminiEinordnung = gemini('Gemini: Einordnung', [X(14), Y - 160]);
 const einordnungAuswerten = code('Einordnung auswerten', [X(15), Y - 160], 'einordnung-auswerten.js');
 const einordnungOk = wenn('Einordnung gültig?', [X(16), Y - 160]);
-const meldenEinordnung = melden('Melden: Einordnung fertig', [X(17), Y - 160]);
-const buendeln = code('Bündeln', [X(18), Y - 160], 'buendeln.js');
-const buendelDa = wenn('Bündel vorhanden?', [X(19), Y - 160], '={{ $json.hatBuendel }}');
-const meldenWartet = melden('Melden: Wartet auf Freigabe', [X(20), Y - 260], '={{ JSON.stringify({ ...$json.meldung, daten: { ...$json.meldung.daten, resumeUrl: $execution.resumeUrl } }) }}');
-const warten = neu('Warten auf Freigabe', 'n8n-nodes-base.wait', 1.1, [X(21), Y - 260], { resume: 'webhook', httpMethod: 'POST', options: {} }, { webhookId: uuid('wait-beschwerde-radar') });
-const meldenKeine = melden('Melden: Keine Bündel', [X(20), Y + 40]);
+const nachfrageNoetig = wenn('Nachfrage nötig?', [X(17), Y - 160], '={{ $json.teilweise }}');
+const nachfrageVorbereiten = code('Nachfrage vorbereiten', [X(18), Y + 20], 'nachfrage-vorbereiten.js');
+const geminiNachfrage = gemini('Gemini: Nachfrage', [X(19), Y + 20]);
+const einordnungVollstaendig = code('Einordnung vollständig', [X(20), Y - 160], 'einordnung-vollstaendig.js');
+const einordnungVollOk = wenn('Einordnung vollständig?', [X(21), Y - 160]);
+const meldenEinordnung = melden('Melden: Einordnung fertig', [X(22), Y - 160]);
+const gruppierungVorbereiten = code('Gruppierung vorbereiten', [X(23), Y - 160], 'gruppierung-vorbereiten.js');
+const geminiGruppierung = gemini('Gemini: Gruppierung', [X(24), Y - 160]);
+const buendeln = code('Bündeln', [X(25), Y - 160], 'buendeln.js');
+const buendelungOk = wenn('Bündelung gültig?', [X(26), Y - 160]);
+const buendelDa = wenn('Bündel vorhanden?', [X(27), Y - 160], '={{ $json.hatBuendel }}');
+const meldenWartet = melden('Melden: Wartet auf Freigabe', [X(28), Y - 260], '={{ JSON.stringify({ ...$json.meldung, daten: { ...$json.meldung.daten, resumeUrl: $execution.resumeUrl } }) }}');
+const warten = neu('Warten auf Freigabe', 'n8n-nodes-base.wait', 1.1, [X(29), Y - 260], { resume: 'webhook', httpMethod: 'POST', options: {} }, { webhookId: uuid('wait-beschwerde-radar') });
+const meldenKeine = melden('Melden: Keine Bündel', [X(28), Y + 40]);
 
-const bericht = code('Bericht erstellen', [X(22), Y - 160], 'bericht-erstellen.js');
-const berichtOk = wenn('Bericht gültig?', [X(23), Y - 160]);
-const protokollDatei = neu('Protokoll als Datei', 'n8n-nodes-base.convertToFile', 1.1, [X(24), Y - 220], { operation: 'toBinary', sourceProperty: 'protokollBase64', binaryPropertyName: 'data', options: { fileName: '={{ $json.protokollName }}' } });
-const protokollSpeichern = neu('Protokoll speichern', 'n8n-nodes-base.readWriteFile', 1, [X(25), Y - 220], { operation: 'write', fileName: "={{ $('Bericht erstellen').first().json.protokollPfad }}", dataPropertyName: 'data', options: {} }, { onError: 'continueRegularOutput' });
+const bericht = code('Bericht erstellen', [X(30), Y - 160], 'bericht-erstellen.js');
+const berichtOk = wenn('Bericht gültig?', [X(31), Y - 160]);
+const protokollDatei = neu('Protokoll als Datei', 'n8n-nodes-base.convertToFile', 1.1, [X(32), Y - 220], { operation: 'toBinary', sourceProperty: 'protokollBase64', binaryPropertyName: 'data', options: { fileName: '={{ $json.protokollName }}' } });
+const protokollSpeichern = neu('Protokoll speichern', 'n8n-nodes-base.readWriteFile', 1, [X(33), Y - 220], { operation: 'write', fileName: "={{ $('Bericht erstellen').first().json.protokollPfad }}", dataPropertyName: 'data', options: {} }, { onError: 'continueRegularOutput' });
 // Der Datei-Knoten verwirft die Daten des Eintrags; dieser Knoten holt sie für die zweite Datei zurück.
-const berichtZurueck = neu('Bericht vorbereiten', 'n8n-nodes-base.code', 2, [X(26), Y - 220], { jsCode: "return [{ json: $('Bericht erstellen').first().json }];" });
-const berichtDatei = neu('Bericht als Datei', 'n8n-nodes-base.convertToFile', 1.1, [X(27), Y - 220], { operation: 'toBinary', sourceProperty: 'berichtBase64', binaryPropertyName: 'data', options: { fileName: '={{ $json.berichtName }}' } });
-const berichtSpeichern = neu('Bericht speichern', 'n8n-nodes-base.readWriteFile', 1, [X(28), Y - 220], { operation: 'write', fileName: "={{ $('Bericht erstellen').first().json.berichtPfad }}", dataPropertyName: 'data', options: {} }, { onError: 'continueRegularOutput' });
+const berichtZurueck = neu('Bericht vorbereiten', 'n8n-nodes-base.code', 2, [X(34), Y - 220], { jsCode: "return [{ json: $('Bericht erstellen').first().json }];" });
+const berichtDatei = neu('Bericht als Datei', 'n8n-nodes-base.convertToFile', 1.1, [X(35), Y - 220], { operation: 'toBinary', sourceProperty: 'berichtBase64', binaryPropertyName: 'data', options: { fileName: '={{ $json.berichtName }}' } });
+const berichtSpeichern = neu('Bericht speichern', 'n8n-nodes-base.readWriteFile', 1, [X(36), Y - 220], { operation: 'write', fileName: "={{ $('Bericht erstellen').first().json.berichtPfad }}", dataPropertyName: 'data', options: {} }, { onError: 'continueRegularOutput' });
 const meldenFertig = melden(
   'Melden: Fertig',
-  [X(29), Y - 220],
+  [X(37), Y - 220],
   "={{ JSON.stringify({ ...$('Bericht erstellen').first().json.meldung, daten: { ...$('Bericht erstellen').first().json.meldung.daten, protokollDatei: $('Protokoll speichern').first().json.error ? null : $('Bericht erstellen').first().json.protokollPfad, berichtDatei: $json.error ? null : $('Bericht erstellen').first().json.berichtPfad } }) }}",
   "={{ $('Bericht erstellen').first().json.callbackUrl }}",
 );
@@ -167,10 +176,21 @@ verbinde(meldenAbruf, pakete);
 verbinde(pakete, geminiEinordnung);
 verbinde(geminiEinordnung, einordnungAuswerten);
 verbinde(einordnungAuswerten, einordnungOk);
-verbinde(einordnungOk, meldenEinordnung, 0);
+verbinde(einordnungOk, nachfrageNoetig, 0);
 verbinde(einordnungOk, meldenFehler, 1);
-verbinde(meldenEinordnung, buendeln);
-verbinde(buendeln, buendelDa);
+verbinde(nachfrageNoetig, nachfrageVorbereiten, 0);
+verbinde(nachfrageNoetig, einordnungVollstaendig, 1);
+verbinde(nachfrageVorbereiten, geminiNachfrage);
+verbinde(geminiNachfrage, einordnungVollstaendig);
+verbinde(einordnungVollstaendig, einordnungVollOk);
+verbinde(einordnungVollOk, meldenEinordnung, 0);
+verbinde(einordnungVollOk, meldenFehler, 1);
+verbinde(meldenEinordnung, gruppierungVorbereiten);
+verbinde(gruppierungVorbereiten, geminiGruppierung);
+verbinde(geminiGruppierung, buendeln);
+verbinde(buendeln, buendelungOk);
+verbinde(buendelungOk, buendelDa, 0);
+verbinde(buendelungOk, meldenFehler, 1);
 verbinde(buendelDa, meldenWartet, 0);
 verbinde(buendelDa, meldenKeine, 1);
 verbinde(meldenWartet, warten);
@@ -192,8 +212,8 @@ notiz('Notiz Überblick', [X(0), Y - 560], 1300, 230,
   'Jeder Schritt meldet seinen Stand über **Melden: …** an das Dashboard. Gemini braucht `GEMINI_API_KEY` in der `.env`.\n' +
   'Der Workflow wird mit `npm run workflow` aus `n8n/code` und `src/gemeinsam/radar.ts` erzeugt. Änderungen dort machen, nicht hier.');
 notiz('Notiz Zwischenspeicher', [X(6), Y + 150], 900, 120, '## Zwischenspeicher\nGelingt der Abruf, wird er lokal gespeichert (Ordner `cache/`). Fällt die NHTSA aus, nutzt der Workflow den letzten Abruf, und das Dashboard zeigt „Zwischengespeicherte Daten vom …“.', 5);
-notiz('Notiz Mensch', [X(20), Y - 410], 640, 110, '## Human-in-the-Loop\nDer Workflow wartet hier, bis im Dashboard **jedes** Bündel bestätigt, geändert oder verworfen wurde. Nur freigegebene Bündel kommen in den Bericht.', 4);
-notiz('Notiz Einordnung', [X(13), Y - 330], 640, 110, '## Einordnung in Paketen\nZehn Beschwerden je Gemini-Aufruf, damit die kostenlose Stufe reicht. Jede Antwort wird gegen das Schema geprüft. Ist sie nicht eindeutig, bricht der Lauf mit Meldung ab.', 6);
+notiz('Notiz Mensch', [X(28), Y - 410], 640, 110, '## Human-in-the-Loop\nDer Workflow wartet hier, bis im Dashboard **jedes** Bündel bestätigt, geändert oder verworfen wurde. Nur freigegebene Bündel kommen in den Bericht.', 4);
+notiz('Notiz Einordnung', [X(13), Y - 330], 640, 110, '## Einordnung und Bündelung mit Gemini\nZehn Beschwerden je Aufruf, damit die kostenlose Stufe reicht. Jede Antwort wird gegen das Schema geprüft. Ausgelassene Beschwerden werden einmal nachgefragt, alles andere Unklare bricht den Lauf mit Meldung ab. Danach gruppiert Gemini ähnliche Probleme zu Bündeln; Anzahlen und Unfälle zählt der Code.', 6);
 
 const workflow = {
   id: 'BeschwerdeRadar01',

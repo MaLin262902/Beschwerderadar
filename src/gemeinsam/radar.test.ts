@@ -11,6 +11,8 @@ import {
   neuesteBeschwerden,
   normalisiereBeschwerden,
   pruefeEinordnungen,
+  pruefeEinordnungenTeil,
+  pruefeGruppen,
   pruefeEntscheidungen,
   teileInPakete,
 } from './radar';
@@ -75,6 +77,38 @@ describe('pruefeEinordnungen', () => {
     ['keine Liste', { daten: [] }],
   ])('lehnt ab: %s', (_name, antwort) => {
     expect(pruefeEinordnungen(paket, antwort).ok).toBe(false);
+  });
+});
+
+describe('Teilweise Einordnung und Gruppierung', () => {
+  const paket = [beschwerde(1), beschwerde(2), beschwerde(3)];
+  const gut = (odi: number) => ({ odiNumber: odi, bedienproblem: true, kategorie: KATEGORIEN[0], label: 'Anzeige fällt aus', kurzfassung: 'k', begruendung: 'b' });
+
+  it('meldet ausgelassene Beschwerden getrennt von echten Fehlern', () => {
+    const r = pruefeEinordnungenTeil(paket, { einordnungen: [gut(1), gut(3)] });
+    expect(r).toMatchObject({ fehler: null, fehlend: [2] });
+    expect(r.einordnungen.map((e) => e.odiNumber)).toEqual([1, 3]);
+    expect(pruefeEinordnungenTeil(paket, { einordnungen: [gut(1), gut(1), gut(2), gut(3)] }).fehler).toContain('mehrfach');
+    expect(pruefeEinordnungenTeil(paket, { einordnungen: [gut(1), gut(2), gut(3), gut(9)] }).fehler).toContain('nicht im Paket');
+    expect(pruefeEinordnungen(paket, { einordnungen: [gut(1), gut(3)] }).ok).toBe(false);
+  });
+
+  const ein = [einordnung(1, 'Warnung A', KATEGORIEN[1]), einordnung(2, 'Warnung B', KATEGORIEN[1]), einordnung(3, 'Kamera ohne Bild', KATEGORIEN[0])];
+
+  it('prüft die Gruppierung streng: jede Beschwerde genau einmal, nichts Unbekanntes', () => {
+    expect(pruefeGruppen(ein, { gruppen: [{ label: 'Warnungen', odiNummern: [1, 2] }, { label: 'Kamera', odiNummern: [3] }] }).ok).toBe(true);
+    expect(pruefeGruppen(ein, { gruppen: [{ label: 'Warnungen', odiNummern: [1, 2] }] }).ok).toBe(false);
+    expect(pruefeGruppen(ein, { gruppen: [{ label: 'W', odiNummern: [1, 2] }, { label: 'K', odiNummern: [2, 3] }] }).ok).toBe(false);
+    expect(pruefeGruppen(ein, { gruppen: [{ label: 'W', odiNummern: [1, 2, 3, 99] }] }).ok).toBe(false);
+    expect(pruefeGruppen(ein, { gruppen: [{ label: ' ', odiNummern: [1, 2, 3] }] }).ok).toBe(false);
+  });
+
+  it('bildet Bündel aus Gruppen und teilt eine Gruppe mit gemischten Kategorien nach Kategorie', () => {
+    const beschwerden = [beschwerde(1, { unfall: true }), beschwerde(2), beschwerde(3)];
+    const gut = bildeBuendel(beschwerden, ein, [{ label: 'Warnung bei Ausfall unklar', odiNummern: [1, 2] }, { label: 'Kamera ohne Bild', odiNummern: [3] }]);
+    expect(gut.map((b) => [b.label, b.anzahl, b.mitUnfall])).toEqual([['Warnung bei Ausfall unklar', 2, 1], ['Kamera ohne Bild', 1, 0]]);
+    const gemischt = bildeBuendel(beschwerden, ein, [{ label: 'Alles', odiNummern: [1, 2, 3] }]);
+    expect(gemischt.map((b) => [b.kategorie, b.anzahl])).toEqual([[KATEGORIEN[1], 2], [KATEGORIEN[0], 1]]);
   });
 });
 

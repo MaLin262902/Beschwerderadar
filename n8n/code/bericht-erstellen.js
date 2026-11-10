@@ -1,7 +1,7 @@
 // Schritt 5: Entscheidungen des Menschen prüfen, Bericht und Protokoll erstellen. Nur bestätigte Bündel kommen in den Bericht.
 const eingabe = $('Eingabe prüfen').first().json;
 const bereit = $('Beschwerden bereit').first().json;
-const ein = $('Einordnung auswerten').first().json;
+const ein = $('Einordnung vollständig').first().json;
 const b = $('Bündeln').first().json;
 const jetzt = new Date().toISOString();
 

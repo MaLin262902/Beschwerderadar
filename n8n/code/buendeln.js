@@ -1,8 +1,19 @@
-// Schritt 3: Bedienprobleme zu Bündeln zusammenfassen (gleiche Kategorie und gleiches Label). Anzahlen und Unfälle zählt der Code aus den NHTSA-Feldern.
+// Schritt 3b: Gruppierung der KI prüfen und Bündel bilden. Anzahlen und Unfälle zählt der Code aus den NHTSA-Feldern.
+// Jede Beschwerde muss genau einer Gruppe zugeordnet sein, sonst Fehler. Gruppen mit gemischten Kategorien werden nach Kategorie geteilt.
 const bereit = $('Beschwerden bereit').first().json;
-const ein = $('Einordnung auswerten').first().json;
+const ein = $('Einordnung vollständig').first().json;
+const bedien = ein.einordnungen.filter((e) => e.bedienproblem);
 
-const buendel = bildeBuendel(bereit.beschwerden, ein.einordnungen);
+let gruppen = [];
+if (bedien.length > 0) {
+  const g = geminiDaten($input.first().json);
+  if (g.fehler) return fehlerErgebnis(bereit, 'buendelung', 'Gruppierung: ' + g.fehler);
+  const p = pruefeGruppen(bedien, g.daten);
+  if (!p.ok) return fehlerErgebnis(bereit, 'buendelung', 'Die KI-Antwort zur Gruppierung entspricht nicht dem Schema: ' + p.fehler);
+  gruppen = p.gruppen;
+}
+
+const buendel = bildeBuendel(bereit.beschwerden, ein.einordnungen, gruppen);
 const hatBuendel = buendel.length > 0;
 
 return [

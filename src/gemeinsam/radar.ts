@@ -82,18 +82,25 @@ export const hatUnfall = (b: Pick<Beschwerde, 'unfall' | 'verletzte' | 'tote'>) 
 const istText = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0;
 
 /**
- * Prüft die Antwort der KI für ein Paket. Alles, was nicht eindeutig ist, ist ein Fehler: fehlende oder doppelte
- * Beschwerden, unbekannte Kategorien, ein Widerspruch zwischen „Bedienproblem“ und Kategorie, leere Texte.
+ * Prüft die Antwort der KI für ein Paket. Alles, was nicht eindeutig ist, ist ein Fehler: doppelte Beschwerden, unbekannte
+ * Kategorien, ein Widerspruch zwischen „Bedienproblem“ und Kategorie, leere Texte. Fehlende Beschwerden sind kein Fehler dieser
+ * Funktion, sondern werden in `fehlend` gemeldet, damit der Workflow sie gezielt noch einmal abfragen kann.
  */
-export function pruefeEinordnungen(paket: Beschwerde[], antwort: unknown): { ok: true; einordnungen: Einordnung[] } | { ok: false; fehler: string } {
+export function pruefeEinordnungenTeil(paket: Beschwerde[], antwort: unknown): { fehler: string | null; einordnungen: Einordnung[]; fehlend: number[] } {
   const liste = (antwort as { einordnungen?: unknown })?.einordnungen;
-  if (!Array.isArray(liste)) return { ok: false, fehler: 'Die Liste "einordnungen" fehlt.' };
+  if (!Array.isArray(liste)) return { fehler: 'Die Liste "einordnungen" fehlt.', einordnungen: [], fehlend: [] };
   const probleme: string[] = [];
+  const fehlend: number[] = [];
   const ergebnis: Einordnung[] = [];
+  const nummern = new Set(paket.map((b) => b.odiNumber));
   for (const b of paket) {
     const treffer = (liste as Record<string, unknown>[]).filter((e) => e && e.odiNumber === b.odiNumber);
-    if (treffer.length !== 1) {
-      probleme.push(`Beschwerde ${b.odiNumber} ${treffer.length === 0 ? 'fehlt' : 'kommt mehrfach vor'}`);
+    if (treffer.length === 0) {
+      fehlend.push(b.odiNumber);
+      continue;
+    }
+    if (treffer.length > 1) {
+      probleme.push(`Beschwerde ${b.odiNumber} kommt mehrfach vor`);
       continue;
     }
     const e = treffer[0];
@@ -112,9 +119,16 @@ export function pruefeEinordnungen(paket: Beschwerde[], antwort: unknown): { ok:
       });
     }
   }
-  if (liste.length > paket.length) probleme.push('Die KI hat mehr Einordnungen geliefert als Beschwerden im Paket');
-  if (probleme.length > 0) return { ok: false, fehler: probleme.slice(0, 4).join('; ') + '.' };
-  return { ok: true, einordnungen: ergebnis };
+  if ((liste as Record<string, unknown>[]).some((e) => e && !nummern.has(e.odiNumber as number))) probleme.push('Die KI hat eine Beschwerde geliefert, die nicht im Paket war');
+  return { fehler: probleme.length ? probleme.slice(0, 4).join('; ') + '.' : null, einordnungen: ergebnis, fehlend };
+}
+
+/** Streng: Auch fehlende Beschwerden sind ein Fehler. */
+export function pruefeEinordnungen(paket: Beschwerde[], antwort: unknown): { ok: true; einordnungen: Einordnung[] } | { ok: false; fehler: string } {
+  const t = pruefeEinordnungenTeil(paket, antwort);
+  if (t.fehler) return { ok: false, fehler: t.fehler };
+  if (t.fehlend.length > 0) return { ok: false, fehler: t.fehlend.map((n) => `Beschwerde ${n} fehlt`).slice(0, 4).join('; ') + '.' };
+  return { ok: true, einordnungen: t.einordnungen };
 }
 
 /** Vergleichsschlüssel für Labels: Groß-/Kleinschreibung, Satzzeichen und Mehrfach-Leerzeichen spielen keine Rolle. */
@@ -122,20 +136,58 @@ export function labelSchluessel(label: string): string {
   return label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+export interface Gruppe {
+  label: string;
+  odiNummern: number[];
+}
+
 /**
- * Fasst Bedienprobleme zu Bündeln zusammen (gleiche Kategorie und gleiches Label). Sortiert nach Anzahl, dann nach
+ * Prüft die Gruppierung der KI: Jede Beschwerde mit Bedienproblem steht in genau einer Gruppe, keine unbekannte, kein leeres Label.
+ * Was nicht eindeutig ist, ist ein Fehler. Eine Gruppe, die Beschwerden verschiedener Kategorien mischt, wird nicht abgelehnt:
+ * Die Kategorie jeder Beschwerde steht aus der Einordnung fest, `bildeBuendel` teilt die Gruppe dann nach Kategorie.
+ */
+export function pruefeGruppen(bedienprobleme: Einordnung[], antwort: unknown): { ok: true; gruppen: Gruppe[] } | { ok: false; fehler: string } {
+  const liste = (antwort as { gruppen?: unknown })?.gruppen;
+  if (!Array.isArray(liste)) return { ok: false, fehler: 'Die Liste "gruppen" fehlt.' };
+  const erwartet = new Set(bedienprobleme.map((e) => e.odiNumber));
+  const gesehen = new Set<number>();
+  const probleme: string[] = [];
+  const gruppen: Gruppe[] = [];
+  for (const g of liste as Record<string, unknown>[]) {
+    if (!g || !istText(g.label) || !Array.isArray(g.odiNummern) || g.odiNummern.length === 0) {
+      probleme.push('Eine Gruppe hat kein Label oder keine Beschwerden');
+      continue;
+    }
+    for (const n of g.odiNummern as unknown[]) {
+      if (typeof n !== 'number' || !erwartet.has(n)) probleme.push(`Unbekannte Beschwerde ${String(n)} in einer Gruppe`);
+      else if (gesehen.has(n)) probleme.push(`Beschwerde ${n} steht in mehreren Gruppen`);
+      else gesehen.add(n);
+    }
+    gruppen.push({ label: (g.label as string).trim(), odiNummern: (g.odiNummern as number[]).filter((n) => erwartet.has(n)) });
+  }
+  for (const n of erwartet) if (!gesehen.has(n)) probleme.push(`Beschwerde ${n} fehlt in der Gruppierung`);
+  if (probleme.length > 0) return { ok: false, fehler: probleme.slice(0, 4).join('; ') + '.' };
+  return { ok: true, gruppen };
+}
+
+/**
+ * Fasst Bedienprobleme zu Bündeln zusammen: gleiche Kategorie und gleiches Label. Ohne `gruppen` gilt das Label der Einordnung,
+ * mit `gruppen` die Gruppierung der KI (ähnliche Probleme unter einem gemeinsamen Label). Sortiert nach Anzahl, dann nach
  * Beschwerden mit Unfall. Beschwerden ohne Einordnung oder ohne Bedienproblem kommen nicht in ein Bündel.
  */
-export function bildeBuendel(beschwerden: Beschwerde[], einordnungen: Einordnung[]): Buendel[] {
+export function bildeBuendel(beschwerden: Beschwerde[], einordnungen: Einordnung[], gruppen?: Gruppe[]): Buendel[] {
   const nachNummer = new Map(einordnungen.map((e) => [e.odiNumber, e]));
-  type Gruppe = { kategorie: string; labels: Map<string, number>; eintraege: Buendel['beschwerden'] };
-  const gruppen = new Map<string, Gruppe>();
+  const gruppeVon = new Map<number, string>();
+  for (const g of gruppen ?? []) for (const n of g.odiNummern) gruppeVon.set(n, g.label);
+  type Eintrag = { kategorie: string; labels: Map<string, number>; eintraege: Buendel['beschwerden'] };
+  const sammlung = new Map<string, Eintrag>();
   for (const b of beschwerden) {
     const e = nachNummer.get(b.odiNumber);
     if (!e || !e.bedienproblem) continue;
-    const schluessel = e.kategorie + '|' + labelSchluessel(e.label);
-    const g: Gruppe = gruppen.get(schluessel) ?? { kategorie: e.kategorie, labels: new Map(), eintraege: [] };
-    g.labels.set(e.label, (g.labels.get(e.label) ?? 0) + 1);
+    const label = gruppeVon.get(b.odiNumber) ?? e.label;
+    const schluessel = e.kategorie + '|' + labelSchluessel(label);
+    const g: Eintrag = sammlung.get(schluessel) ?? { kategorie: e.kategorie, labels: new Map(), eintraege: [] };
+    g.labels.set(label, (g.labels.get(label) ?? 0) + 1);
     g.eintraege.push({
       odiNumber: b.odiNumber,
       eingegangen: b.eingegangen,
@@ -146,9 +198,9 @@ export function bildeBuendel(beschwerden: Beschwerde[], einordnungen: Einordnung
       verletzte: b.verletzte,
       tote: b.tote,
     });
-    gruppen.set(schluessel, g);
+    sammlung.set(schluessel, g);
   }
-  const buendel = [...gruppen.values()].map((g) => ({
+  const buendel = [...sammlung.values()].map((g) => ({
     kategorie: g.kategorie,
     // Das häufigste Label, bei Gleichstand das zuerst vergebene
     label: [...g.labels.entries()].sort((a, b) => b[1] - a[1])[0][0],

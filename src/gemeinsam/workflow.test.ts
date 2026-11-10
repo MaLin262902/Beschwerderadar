@@ -92,44 +92,103 @@ describe('Eingabe und Abruf', () => {
   });
 });
 
-describe('Einordnung, Bündel und Bericht', () => {
+describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
   const beschwerden = Array.from({ length: 23 }, (_, i) => ({ odiNumber: 100 + i, text: `Text ${i}`, eingegangen: '2026-01-01', vorfall: null, komponenten: '', unfall: i === 0, feuer: false, verletzte: 0, tote: 0 }));
   const bereit = { runId: 'lauf-abc12345', callbackUrl: 'http://localhost:5173/api/callback', beschwerden, quelle: { art: 'live', abgerufenAm: '2026-11-09T10:00:00.000Z' } };
-
-  it('bildet Pakete zu zehn und schickt die Texte als Daten mit Schema', () => {
-    const pakete = ausfuehren('Pakete bilden', { eingabe: {}, knoten: { 'Beschwerden bereit': bereit } });
-    expect(pakete.map((p) => p.von)).toEqual([3, 3, 3]);
-    const text = pakete[0].anfrage.contents[0].parts[0].text as string;
-    expect(text.match(/--- BESCHWERDE odiNumber:/g)).toHaveLength(10);
-    expect(pakete[0].anfrage.generationConfig.responseFormat.text.schema.properties.einordnungen).toBeDefined();
-  });
-
-  const antwort = (paket: typeof beschwerden, aendere: (e: Json) => Json = (e) => e) => ({
-    candidates: [{ content: { parts: [{ text: JSON.stringify({ einordnungen: paket.map((b) => aendere({ odiNumber: b.odiNumber, bedienproblem: true, kategorie: 'Anzeige fällt aus oder ist unlesbar', label: 'Anzeige fällt aus', kurzfassung: 'k', begruendung: 'b' })) }) }] } }],
-  });
   const pakete = [beschwerden.slice(0, 10), beschwerden.slice(10, 20), beschwerden.slice(20)];
+  const knotenPakete = { 'Beschwerden bereit': bereit, 'Pakete bilden': [{}, {}, {}] };
 
-  it('übernimmt gültige Antworten, bündelt und meldet die Freigabe', () => {
-    const [e] = ausfuehren('Einordnung auswerten', { alle: pakete.map((p) => antwort(p)), knoten: { 'Beschwerden bereit': bereit, 'Pakete bilden': [{}, {}, {}] } });
-    expect(e).toMatchObject({ ok: true, anzahlBedienprobleme: 23 });
-    const [b] = ausfuehren('Bündeln', { eingabe: {}, knoten: { 'Beschwerden bereit': bereit, 'Einordnung auswerten': e } });
-    expect(b.hatBuendel).toBe(true);
-    expect(b.buendel[0]).toMatchObject({ anzahl: 23, mitUnfall: 1 });
-    expect(b.meldung.ereignisse).toEqual([{ schritt: 'buendelung', status: 'fertig' }, { schritt: 'freigabe', status: 'laeuft' }]);
+  const eintrag = (b: { odiNumber: number }, extra: Json = {}) => ({ odiNumber: b.odiNumber, bedienproblem: true, kategorie: 'Anzeige fällt aus oder ist unlesbar', label: `Anzeige fällt aus ${b.odiNumber % 2}`, kurzfassung: 'k', begruendung: 'b', ...extra });
+  const antwort = (paket: { odiNumber: number }[], aendere: (e: Json, i: number) => Json | null = (e) => e) => ({
+    candidates: [{ content: { parts: [{ text: JSON.stringify({ einordnungen: paket.map((b, i) => aendere(eintrag(b), i)).filter(Boolean) }) }] } }],
+  });
+  const auswerten = (antworten: Json[]) => ausfuehren('Einordnung auswerten', { alle: antworten, knoten: knotenPakete })[0];
+  const vollstaendig = (teil: Json, nachfragen: Json[] = []) =>
+    ausfuehren('Einordnung vollständig', { alle: nachfragen.length ? nachfragen : [teil], knoten: { ...knotenPakete, 'Einordnung auswerten': teil, 'Nachfrage vorbereiten': nachfragen.map(() => ({})) } })[0];
+
+  it('bildet Pakete zu zehn: Genau so viele Einträge im Schema, die Nummern im Text', () => {
+    const p = ausfuehren('Pakete bilden', { eingabe: {}, knoten: { 'Beschwerden bereit': bereit } });
+    expect(p.map((x) => x.von)).toEqual([3, 3, 3]);
+    const text = p[0].anfrage.contents[0].parts[0].text as string;
+    expect(text.match(/--- BESCHWERDE odiNumber:/g)).toHaveLength(10);
+    const schema = p[2].anfrage.generationConfig.responseFormat.text.schema.properties.einordnungen;
+    expect([schema.minItems, schema.maxItems]).toEqual([3, 3]);
   });
 
-  it('eine nicht eindeutige Antwort bricht ab, statt zu raten', () => {
-    const kaputt = [antwort(pakete[0]), antwort(pakete[1], (e) => ({ ...e, kategorie: 'Erfunden' })), antwort(pakete[2])];
-    const [e] = ausfuehren('Einordnung auswerten', { alle: kaputt, knoten: { 'Beschwerden bereit': bereit, 'Pakete bilden': [{}, {}, {}] } });
+  it('übernimmt gültige Antworten ohne Nachfrage', () => {
+    const teil = auswerten(pakete.map((p) => antwort(p)));
+    expect(teil).toMatchObject({ ok: true, teilweise: false });
+    const v = vollstaendig(teil);
+    expect(v).toMatchObject({ ok: true, anzahlBedienprobleme: 23, nachgefragt: 0 });
+    expect(v.meldung.ereignisse).toEqual([{ schritt: 'einordnung', status: 'fertig' }, { schritt: 'buendelung', status: 'laeuft' }]);
+  });
+
+  it('fragt ausgelassene Beschwerden gezielt nach und setzt die Einordnung vollständig zusammen', () => {
+    const luecke = pakete.map((p, i) => antwort(p, (e, k) => (i === 1 && k === 4 ? null : e)));
+    const teil = auswerten(luecke);
+    expect(teil).toMatchObject({ ok: true, teilweise: true });
+    expect(teil.fehlend.map((b: Json) => b.odiNumber)).toEqual([114]);
+    const nachfrage = ausfuehren('Nachfrage vorbereiten', { eingabe: {}, knoten: { 'Einordnung auswerten': teil } });
+    expect(nachfrage).toHaveLength(1);
+    expect(nachfrage[0].anfrage.contents[0].parts[0].text).toContain('odiNumber: 114');
+    expect(nachfrage[0].anfrage.contents[0].parts[0].text).not.toContain('odiNumber: 113');
+    const v = vollstaendig(teil, [antwort([{ odiNumber: 114 }])]);
+    expect(v).toMatchObject({ ok: true, nachgefragt: 1, anzahlBedienprobleme: 23 });
+    expect(v.einordnungen.map((e: Json) => e.odiNumber)).toEqual(beschwerden.map((b) => b.odiNumber));
+  });
+
+  it('fehlt eine Beschwerde auch nach der Nachfrage, ist das ein Fehler', () => {
+    const teil = auswerten(pakete.map((p, i) => antwort(p, (e, k) => (i === 1 && k === 4 ? null : e))));
+    const v = vollstaendig(teil, [antwort([], () => null)]);
+    expect(v.ok).toBe(false);
+    expect(v.meldung.fehler.schritt).toBe('einordnung');
+  });
+
+  it('eine nicht eindeutige Antwort (erfundene Kategorie) bricht ab, statt zu raten, und nennt erwartet und geliefert', () => {
+    const e = auswerten([antwort(pakete[0]), antwort(pakete[1], (x) => ({ ...x, kategorie: 'Erfunden' })), antwort(pakete[2])]);
     expect(e.ok).toBe(false);
     expect(e.fehler).toContain('Paket 2 von 3');
+    expect(e.fehler).toContain('Erwartet: 110');
     expect(e.meldung.fehler.schritt).toBe('einordnung');
   });
 
+  describe('Gruppierung und Bündel', () => {
+    const teil = () => auswerten(pakete.map((p) => antwort(p)));
+    const ein = () => vollstaendig(teil());
+    const gruppierung = (gruppen: Json[]) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ gruppen }) }] } }] });
+    const alle = beschwerden.map((b) => b.odiNumber);
+    const buendeln = (antwortGemini: Json) => ausfuehren('Bündeln', { eingabe: antwortGemini, knoten: { 'Beschwerden bereit': bereit, 'Einordnung vollständig': ein() } })[0];
+
+    it('bereitet die Anfrage mit allen Bedienproblemen vor', () => {
+      const g = ausfuehren('Gruppierung vorbereiten', { eingabe: {}, knoten: { 'Einordnung vollständig': ein() } })[0];
+      expect(g.bedienprobleme).toBe(23);
+      expect(g.anfrage.contents[0].parts[0].text).toContain('Es sind 23 Beschwerden');
+      expect(g.anfrage.generationConfig.responseFormat.text.schema.properties.gruppen).toBeDefined();
+    });
+
+    it('bildet Bündel aus den Gruppen der KI und zählt Unfälle aus den NHTSA-Feldern', () => {
+      const b = buendeln(gruppierung([{ label: 'Anzeige fällt aus', odiNummern: alle }]));
+      expect(b.ok).toBe(true);
+      expect(b.buendel).toHaveLength(1);
+      expect(b.buendel[0]).toMatchObject({ anzahl: 23, mitUnfall: 1, label: 'Anzeige fällt aus' });
+      expect(b.meldung.ereignisse).toEqual([{ schritt: 'buendelung', status: 'fertig' }, { schritt: 'freigabe', status: 'laeuft' }]);
+    });
+
+    it('fehlt eine Beschwerde in der Gruppierung oder steht sie doppelt, ist das ein Fehler', () => {
+      const fehlt = buendeln(gruppierung([{ label: 'A', odiNummern: alle.slice(1) }]));
+      expect(fehlt.ok).toBe(false);
+      expect(fehlt.fehler).toContain('fehlt in der Gruppierung');
+      const doppelt = buendeln(gruppierung([{ label: 'A', odiNummern: alle }, { label: 'B', odiNummern: [100] }]));
+      expect(doppelt.ok).toBe(false);
+      expect(doppelt.meldung.fehler.schritt).toBe('buendelung');
+    });
+  });
+
   it('der Bericht verlangt die vollständige Freigabe und protokolliert die Korrektur', () => {
-    const [e] = ausfuehren('Einordnung auswerten', { alle: pakete.map((p) => antwort(p)), knoten: { 'Beschwerden bereit': bereit, 'Pakete bilden': [{}, {}, {}] } });
-    const [b] = ausfuehren('Bündeln', { eingabe: {}, knoten: { 'Beschwerden bereit': bereit, 'Einordnung auswerten': e } });
-    const knotenMap = { 'Eingabe prüfen': eingabeOk(), 'Beschwerden bereit': bereit, 'Einordnung auswerten': e, Bündeln: b };
+    const e = vollstaendig(auswerten(pakete.map((p) => antwort(p))));
+    const g = { candidates: [{ content: { parts: [{ text: JSON.stringify({ gruppen: [{ label: 'Anzeige fällt aus', odiNummern: beschwerden.map((b) => b.odiNumber) }] }) }] } }] };
+    const b = ausfuehren('Bündeln', { eingabe: g, knoten: { 'Beschwerden bereit': bereit, 'Einordnung vollständig': e } })[0];
+    const knotenMap = { 'Eingabe prüfen': eingabeOk(), 'Beschwerden bereit': bereit, 'Einordnung vollständig': e, Bündeln: b };
     const ohne = ausfuehren('Bericht erstellen', { eingabe: { body: { entscheidungen: [] } }, knoten: knotenMap, env: { PROTOKOLL_ORDNER: 'C:/p' } })[0];
     expect(ohne.ok).toBe(false);
     expect(ohne.meldung.fehler.schritt).toBe('freigabe');
@@ -137,6 +196,7 @@ describe('Einordnung, Bündel und Bericht', () => {
     expect(mit.ok).toBe(true);
     expect(mit.protokoll.zusammenfassung.kategorieGeaendert).toBe(1);
     expect(mit.protokollPfad).toBe('C:/p/protokoll-lauf-abc12345.json');
+    expect(mit.berichtPfad).toBe('C:/p/bericht-lauf-abc12345.html');
     expect(Buffer.from(mit.berichtBase64, 'base64').toString('utf-8')).toContain('von der Ingenieurin geändert');
     expect(mit.meldung.ereignisse.map((x: Json) => x.schritt)).toEqual(['freigabe', 'bericht']);
   });

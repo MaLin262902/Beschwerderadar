@@ -1,4 +1,5 @@
-// Schritt 2b: Jede Paket-Antwort gegen das Schema prüfen. Ist auch nur eine nicht eindeutig, bricht der Lauf mit klarer Meldung ab.
+// Schritt 2b: Jede Paket-Antwort gegen das Schema prüfen. Ist etwas nicht eindeutig (unbekannte Kategorie, Widerspruch, doppelte Beschwerde),
+// bricht der Lauf mit klarer Meldung ab. Fehlende Beschwerden sind der eine Fall, der nachgefragt wird (Knoten "Nachfrage vorbereiten").
 const bereit = $('Beschwerden bereit').first().json;
 const pakete = $('Pakete bilden').all();
 const antworten = $input.all();
@@ -9,28 +10,33 @@ if (antworten.length !== pakete.length) {
 
 const teile = teileInPakete(bereit.beschwerden, PAKETGROESSE);
 const einordnungen = [];
+const fehlend = [];
 for (let i = 0; i < pakete.length; i++) {
   const g = geminiDaten(antworten[i].json);
   if (g.fehler) return fehlerErgebnis(bereit, 'einordnung', 'Paket ' + (i + 1) + ' von ' + pakete.length + ': ' + g.fehler);
-  const p = pruefeEinordnungen(teile[i], g.daten);
-  if (!p.ok) return fehlerErgebnis(bereit, 'einordnung', 'Die KI-Antwort zu Paket ' + (i + 1) + ' von ' + pakete.length + ' entspricht nicht dem Schema: ' + p.fehler);
-  einordnungen.push(...p.einordnungen);
+  const t = pruefeEinordnungenTeil(teile[i], g.daten);
+  if (t.fehler) {
+    const geliefert = ((g.daten && g.daten.einordnungen) || []).map((e) => (e ? e.odiNumber : '?')).join(', ');
+    return fehlerErgebnis(
+      bereit,
+      'einordnung',
+      'Die KI-Antwort zu Paket ' + (i + 1) + ' von ' + pakete.length + ' entspricht nicht dem Schema: ' + t.fehler +
+        ' Erwartet: ' + teile[i].map((b) => b.odiNumber).join(', ') + '. Geliefert: ' + geliefert + '.',
+    );
+  }
+  einordnungen.push(...t.einordnungen);
+  fehlend.push(...t.fehlend);
 }
 
-const anzahlBedienprobleme = einordnungen.filter((e) => e.bedienproblem).length;
 return [
   {
     json: {
       ok: true,
+      teilweise: fehlend.length > 0,
       runId: bereit.runId,
       callbackUrl: bereit.callbackUrl,
       einordnungen,
-      anzahlBedienprobleme,
-      meldung: {
-        runId: bereit.runId,
-        ereignisse: [{ schritt: 'einordnung', status: 'fertig' }, { schritt: 'buendelung', status: 'laeuft' }],
-        daten: { anzahlBedienprobleme },
-      },
+      fehlend: bereit.beschwerden.filter((b) => fehlend.includes(b.odiNumber)),
     },
   },
 ];
