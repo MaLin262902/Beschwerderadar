@@ -1,5 +1,5 @@
 /**
- * Gemeinsame Datentypen von Dashboard, Middleware und n8n-Workflow (Beschwerde-Radar).
+ * Gemeinsame Datentypen von Dashboard, Middleware und n8n-Workflow (Honberg Insight).
  * Der Workflow liefert genau diese Formen über /api/callback.
  */
 

@@ -1,5 +1,5 @@
 # Startet n8n, das Dashboard (fertiger Build mit Passwort) und den Internet-Tunnel in drei eigenen Fenstern.
-# Aufruf: Doppelklick auf Radar-starten.cmd im Projektordner (VS Code ist nicht nötig).
+# Aufruf: Doppelklick auf Insight-starten.cmd im Projektordner (VS Code ist nicht nötig).
 $ErrorActionPreference = 'Stop'
 $projekt = Split-Path -Parent $PSScriptRoot
 Set-Location $projekt
@@ -20,11 +20,11 @@ function Neues-Fenster($titel, $befehl) {
 }
 
 Write-Host 'Starte n8n, Dashboard und Tunnel in eigenen Fenstern ...'
-Neues-Fenster 'Radar: n8n' 'npm run n8n'
+Neues-Fenster 'Insight: n8n' 'npm run n8n'
 Start-Sleep -Seconds 2
-Neues-Fenster 'Radar: Dashboard' 'npm run online'
+Neues-Fenster 'Insight: Dashboard' 'npm run online'
 Start-Sleep -Seconds 8
-Neues-Fenster 'Radar: Tunnel' 'npm run tunnel'
+Neues-Fenster 'Insight: Tunnel' 'npm run tunnel'
 Write-Host ''
-Write-Host 'Fertig. Die Internetadresse (https://....trycloudflare.com) steht im Fenster "Radar: Tunnel", das Passwort in der Datei .env (DASHBOARD_PASSWORT).'
+Write-Host 'Fertig. Die Internetadresse (https://....trycloudflare.com) steht im Fenster "Insight: Tunnel", das Passwort in der Datei .env (DASHBOARD_PASSWORT).'
 Write-Host 'Lokal: http://localhost:5173 (oder der Port aus DASHBOARD_PORT). Zum Beenden die drei Fenster schliessen.'

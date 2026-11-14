@@ -257,7 +257,7 @@ verbinde(berichtSpeichern, meldenFertig);
 // Notizen im Editor, je eine über jeder Zeile
 const notiz = (name, position, breite, hoehe, text, farbe = 7) => neu(name, 'n8n-nodes-base.stickyNote', 1, position, { content: text, height: hoehe, width: breite, color: farbe });
 notiz('Notiz Überblick', [200, -520], 1500, 250,
-  '## Beschwerde-Radar (Honberg Motors, Cockpit- und HMI-Design)\n' +
+  '## Honberg Insight (Honberg Motors, Cockpit- und HMI-Design)\n' +
   'NHTSA-Beschwerden abrufen, mit Gemini einordnen und zu Bündeln zusammenfassen, Zusammenfassung mit Quellen und mögliche Rückrufe ergänzen, **Mensch gibt frei**, Bericht und Protokoll schreiben.\n\n' +
   'Der Ablauf steht in Zeilen: **1** Abruf, **2** Rückrufe und Einordnung, **3** Gruppierung und Bündel, **4** Aufbereitung, Freigabe und Bericht, **5** Abschluss und Fehler. ' +
   'Jeder Schritt meldet seinen Stand über **Melden: …** an das Dashboard. Gemini braucht `GEMINI_API_KEY` in der `.env`.\n' +
@@ -269,7 +269,7 @@ notiz('Notiz Mensch', [P(0, 3)[0], P(0, 3)[1] - 230], 1500, 150, '## Aufbereitun
 
 const workflow = {
   id: 'BeschwerdeRadar01',
-  name: 'Beschwerde-Radar',
+  name: 'Honberg Insight',
   nodes: knoten,
   connections: verbindungen,
   pinData: {},

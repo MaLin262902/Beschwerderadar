@@ -30,12 +30,12 @@ export default function App() {
     <div className={styles.app}>
       <header className={styles.kopf}>
         <div className={styles.marke}>
-          <h1 className={styles.titel}>Beschwerde-Radar</h1>
+          <h1 className={styles.titel}>Honberg Insight</h1>
           <span className={styles.untertitel}>Honberg Motors · Cockpit- und HMI-Design</span>
         </div>
         <nav className={styles.menue} aria-label="Hauptmenü">
           <button type="button" aria-current={ansicht === 'radar' ? 'page' : undefined} onClick={() => setAnsicht('radar')}>
-            Radar
+            Auswertung
           </button>
           <button type="button" aria-current={ansicht === 'begriffe' ? 'page' : undefined} onClick={() => setAnsicht('begriffe')}>
             Fachbegriffe
@@ -57,7 +57,7 @@ export default function App() {
         </span>
       </header>
       <main className={styles.haupt}>
-        {/* Das Radar bleibt eingebunden, damit ein laufender Lauf beim Wechsel zu den Fachbegriffen nicht verloren geht. */}
+        {/* Die Auswertung bleibt eingebunden, damit ein laufender Lauf beim Wechsel zu den Fachbegriffen nicht verloren geht. */}
         <div hidden={ansicht !== 'radar'}>
           <Dashboard />
         </div>

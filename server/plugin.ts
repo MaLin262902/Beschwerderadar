@@ -94,7 +94,7 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
       const pfad = (req.url ?? '/').split('?')[0];
       if (istOeffentlich(pfad) || passwortOk(req.headers.authorization, optionen.passwort)) return weiter();
       res.statusCode = 401;
-      res.setHeader('WWW-Authenticate', 'Basic realm="Beschwerde-Radar", charset="UTF-8"');
+      res.setHeader('WWW-Authenticate', 'Basic realm="Honberg Insight", charset="UTF-8"');
       res.end('Passwort erforderlich');
     });
 

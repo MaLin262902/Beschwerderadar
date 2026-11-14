@@ -1,5 +1,5 @@
 /**
- * Fachlogik des Beschwerde-Radars: Beschwerden normalisieren, Antworten der KI prüfen, Bündel bilden, Bericht schreiben.
+ * Fachlogik von Honberg Insight: Beschwerden normalisieren, Antworten der KI prüfen, Bündel bilden, Bericht schreiben.
  * Diese Datei ist die einzige Quelle: Die Tests prüfen sie direkt, der Generator (scripts/baue-workflow.mjs) bettet sie
  * in die Code-Knoten von n8n ein, und die Skripte für den Messmodus benutzen sie ebenfalls. Deshalb nur reine Funktionen
  * ohne Importe außer Typen.
@@ -774,9 +774,9 @@ export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
     : '';
 
   return `<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><title>Beschwerde-Radar ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</title><style>${BERICHT_CSS}</style></head>
+<html lang="de"><head><meta charset="utf-8"><title>Honberg Insight ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</title><style>${BERICHT_CSS}</style></head>
 <body><div class="seite">
-<div class="kopf"><div><div class="firma">Honberg Motors · Cockpit- und HMI-Design</div><h1>Beschwerde-Radar: ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</h1></div><div class="datum">Erstellt am ${esc(datumDe(p.erstellt))}<br>Lauf ${esc(p.runId)}</div></div>
+<div class="kopf"><div><div class="firma">Honberg Motors · Cockpit- und HMI-Design</div><h1>Honberg Insight: ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</h1></div><div class="datum">Erstellt am ${esc(datumDe(p.erstellt))}<br>Lauf ${esc(p.runId)}</div></div>
 <p>Auswertung von Fahrerbeschwerden zu Cockpit und Bedienung. Grundlage sind öffentliche Beschwerden der US-Behörde NHTSA, die hier stellvertretend für interne Kundentickets stehen.</p>
 ${cache ? `<div class="hinweis"><strong>Zwischengespeicherte Daten vom ${esc(datumDe(p.quelle.abgerufenAm))}.</strong> Die NHTSA war beim Abruf nicht erreichbar.</div>` : `<p class="meta">Daten frisch bei der NHTSA abgerufen am ${esc(datumDe(p.quelle.abgerufenAm))}.</p>`}
 <div class="kennzahlen">${kennzahl(z.beschwerden, 'Beschwerden geprüft')}${kennzahl(z.imBereich, 'im Bereich Cockpit und HMI')}${kennzahl(z.ausserhalb, 'außerhalb unseres Bereichs')}${kennzahl(z.buendel, 'Bündel gebildet')}${kennzahl(z.bestaetigt, 'Bündel bestätigt')}${kennzahl(z.verworfen, 'Bündel verworfen')}${kennzahl(z.kategorieGeaendert, 'Problemfelder geändert')}${kennzahl(z.zugeordnet, 'Beschwerden vom Menschen zugeordnet')}</div>

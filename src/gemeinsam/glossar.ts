@@ -58,7 +58,7 @@ export const GLOSSAR: Begriff[] = [
 
   // Behörden und Daten
   { begriff: 'NHTSA', lang: 'National Highway Traffic Safety Administration', gruppe: 'Behörden und Daten', text: 'US-Verkehrssicherheitsbehörde. Sie veröffentlicht Beschwerden von Fahrern, Untersuchungen und Rückrufe zu Fahrzeugen.' },
-  { begriff: 'ODI-Nummer', lang: 'Office of Defects Investigation', gruppe: 'Behörden und Daten', text: 'Laufende Nummer einer Beschwerde bei der NHTSA. Im Radar steht sie als „NHTSA 1234567“ bei jeder Beschwerde und als Quelle.' },
+  { begriff: 'ODI-Nummer', lang: 'Office of Defects Investigation', gruppe: 'Behörden und Daten', text: 'Laufende Nummer einer Beschwerde bei der NHTSA. In Honberg Insight steht sie als „NHTSA 1234567“ bei jeder Beschwerde und als Quelle.' },
   { begriff: 'Rückruf', lang: 'Recall', gruppe: 'Behörden und Daten', text: 'Der Hersteller muss ein erkanntes Sicherheitsproblem kostenlos beheben. Auch reine Software-Updates (OTA) können ein Rückruf sein.' },
   { begriff: 'Kampagnennummer', lang: 'NHTSA Campaign Number', gruppe: 'Behörden und Daten', text: 'Kennung eines Rückrufs, zum Beispiel 22V844 (Jahr, V für Fahrzeug, laufende Nummer).' },
   { begriff: 'TSB', lang: 'Technical Service Bulletin', gruppe: 'Behörden und Daten', text: 'Mitteilung des Herstellers an Werkstätten zu bekannten Problemen und ihrer Behebung. Kein Rückruf.' },

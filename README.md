@@ -1,4 +1,6 @@
-# Beschwerde-Radar
+# Honberg Insight
+
+(Arbeitstitel war „Beschwerde-Radar“. Der Name des GitHub-Repositorys und der interne Webhook-Pfad heißen aus technischen Gründen weiter so.)
 
 Beleg 2 „Das Automatisierungsprojekt“, Modul Digitale Intelligenz (M.Sc. Human Factors). Szenario: Entwicklungsabteilung der fiktiven
 Firma Honberg Motors, die Cockpits entwirft (Cockpit- und HMI-Design). Fahrerbeschwerden werden heute von Hand gelesen und in Excel
@@ -106,7 +108,7 @@ Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, H
 
 ## Mit einem Doppelklick starten (ohne VS Code)
 
-`Radar-starten.cmd` im Projektordner öffnet drei Fenster (n8n, Dashboard mit Passwort, Internet-Tunnel). Die Adresse des Tunnels steht im dritten Fenster.
+`Insight-starten.cmd` im Projektordner öffnet drei Fenster (n8n, Dashboard mit Passwort, Internet-Tunnel). Die Adresse des Tunnels steht im dritten Fenster.
 Zum Beenden die Fenster schließen. Voraussetzung ist die einmalige Installation oben und der importierte Workflow.
 
 ## Für die Gruppe über einen Link erreichbar (kostenlos, läuft auf einem Rechner)
