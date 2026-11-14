@@ -3,6 +3,8 @@ import { holeVerfuegbar, type Verfuegbar } from '../api/client';
 import {
   ANZAHL_STUFEN,
   FAHRZEUGE,
+  GEMINI_AUFRUFE_PRO_MINUTE,
+  GEMINI_AUFRUFE_PRO_TAG,
   MAX_BESCHWERDEN,
   MAX_PROBLEMFELDER,
   MIN_BESCHWERDEN,
@@ -20,7 +22,7 @@ import styles from './Zusatz.module.css';
 export function aufwandText(anzahl: number): string {
   const a = schaetzeAufwand(anzahl);
   const minuten = Math.max(1, Math.round(a.sekunden / 60));
-  return `etwa ${a.aufrufe} Aufrufe an Gemini, rund ${minuten} ${minuten === 1 ? 'Minute' : 'Minuten'}`;
+  return `etwa ${a.aufrufe} Aufrufe an Gemini (kostenlos erlaubt: ${GEMINI_AUFRUFE_PRO_MINUTE} pro Minute, ${GEMINI_AUFRUFE_PRO_TAG} pro Tag, geteilt mit allen, die den Schlüssel nutzen), rund ${minuten} ${minuten === 1 ? 'Minute' : 'Minuten'}`;
 }
 
 const tagDe = (iso: string) => iso.split('-').reverse().join('.');
@@ -167,7 +169,7 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
             <p className={gross ? styles.warnung : styles.leise} role="status">
               {imZeitraum !== null && imZeitraum < zahl ? `Im gewählten Zeitraum gibt es nur ${imZeitraum.toLocaleString('de-DE')} Beschwerden, genutzt werden alle. ` : ''}
               {gross ? 'Achtung: ' : ''}
-              {aufwandText(wirksam)}.{gross ? ' Die kostenlose Stufe von Gemini hat Tageslimits. Große Mengen können sie aufbrauchen und den Lauf verlängern.' : ''}
+              {aufwandText(wirksam)}.{gross ? ' Der Lauf macht zwischen den Aufrufen kurze Pausen, damit die Minutengrenze hält. Mehrere große Läufe am Tag können das Tageslimit aufbrauchen.' : ''}
             </p>
           )}
         </fieldset>

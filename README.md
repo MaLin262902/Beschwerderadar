@@ -63,7 +63,13 @@ Copy-Item .env.example .env
 In `.env` den Schlüssel bei `GEMINI_API_KEY=` eintragen (die Datei steht in `.gitignore`; der Schlüssel wird nur von n8n gelesen).
 Das Modell steht in `GEMINI_MODEL`, Voreinstellung `gemini-3.5-flash-lite`. Ob die kostenlose Stufe dafür reicht, zeigt AI Studio
 unter „Rate limits“. Ein Lauf mit 50 Beschwerden braucht etwa 13 Gemini-Aufrufe (fünf Pakete, eine Gruppierung, sieben Blöcke Zusammenfassung),
-bei ausgelassenen Beschwerden weitere. 1000 Beschwerden sind rund 140 Aufrufe: Das Dashboard warnt vor dem Start.
+bei ausgelassenen Beschwerden weitere. 1000 Beschwerden sind rund 200 Aufrufe: Das Dashboard warnt vor dem Start.
+
+**Grenzen der kostenlosen Stufe** (AI Studio, Ratenbegrenzung, Stand 14.11.2026, für `gemini-3.5-flash-lite`): 15 Aufrufe pro Minute und 500 pro Tag, geteilt von allen,
+die denselben Schlüssel nutzen. Die Modelle `gemini-3.6-flash` und `gemini-3.8-flash` erlauben nur 5 pro Minute und 20 pro Tag und taugen deshalb nicht. Ein Lauf mit 50
+Beschwerden bleibt knapp unter der Minutengrenze. Ab etwa 12 Aufrufen je Lauf wartet der Workflow deshalb vor jedem Aufruf drei Sekunden, sonst käme Gemini mit
+Fehler 429 zurück, und Zusammenfassungen fehlten. Das Tageslimit lässt sich nicht umgehen: Mehrere große Läufe am Tag können es aufbrauchen. Die aktuellen Zahlen stehen in
+AI Studio unter „Rate limits“ und können sich ändern.
 
 ## n8n starten und Workflow importieren
 

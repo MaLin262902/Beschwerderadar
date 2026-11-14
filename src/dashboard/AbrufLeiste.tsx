@@ -69,7 +69,7 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
       {rueckfrage && !laeuft && (
         <div className={zusatz.rueckfrage} role="alertdialog" aria-label="Große Menge bestätigen">
           <p>
-            <strong>{anzahl} Beschwerden sind eine große Menge:</strong> {aufwandText(anzahl)}. Die kostenlose Stufe von Gemini hat Tageslimits, der Lauf kann länger dauern oder abbrechen.
+            <strong>{anzahl} Beschwerden sind eine große Menge:</strong> {aufwandText(anzahl)}. Der Lauf macht kurze Pausen zwischen den Aufrufen. Mehrere große Läufe am Tag können das Tageslimit der kostenlosen Stufe aufbrauchen.
           </p>
           <div className={zusatz.zeile}>
             <button type="button" className={styles.knopfHaupt} onClick={los}>

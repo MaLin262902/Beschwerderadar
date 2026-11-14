@@ -123,10 +123,24 @@ export function pruefeEinstellungen(x: unknown): { ok: true; einstellungen: Eins
 /** Grobe Schätzung vor dem Start: KI-Aufrufe und Dauer. Gemini braucht je Aufruf etwa 5 bis 10 Sekunden. */
 export function schaetzeAufwand(anzahl: number): { pakete: number; aufrufe: number; sekunden: number } {
   const pakete = Math.ceil(anzahl / PAKETGROESSE);
-  const buendel = Math.max(1, Math.round(anzahl / 6));
+  // Im Probelauf ergaben 50 Beschwerden 25 Bündel; bei größeren Mengen wiederholen sich Probleme öfter, deshalb ein Bündel je 2,5 Beschwerden.
+  const buendel = Math.max(1, Math.round(anzahl * 0.4));
   const aufrufe = pakete + 1 + Math.ceil(buendel / BUENDEL_CHUNK);
-  return { pakete, aufrufe, sekunden: aufrufe * 8 };
+  return { pakete, aufrufe, sekunden: aufrufe * (5 + pauseSekunden(aufrufe)) };
 }
+
+/**
+ * Kostenlose Stufe von Gemini für gemini-3.5-flash-lite (AI Studio, Ratenbegrenzung, Stand 14.11.2026): 15 Aufrufe pro Minute, 500 pro Tag,
+ * geteilt von allen, die denselben Schlüssel nutzen. Die Zahlen können sich ändern.
+ */
+export const GEMINI_AUFRUFE_PRO_MINUTE = 15;
+export const GEMINI_AUFRUFE_PRO_TAG = 500;
+/** Ab so vielen Aufrufen je Lauf wartet der Workflow zwischen den Aufrufen, damit die Minutengrenze nicht reißt. */
+export const PAUSE_AB_AUFRUFEN = 12;
+export const PAUSE_SEKUNDEN = 3;
+
+/** Pause vor jedem Gemini-Aufruf eines Laufs mit so vielen Aufrufen (0 bei kleinen Läufen). */
+export const pauseSekunden = (aufrufe: number): number => (aufrufe > PAUSE_AB_AUFRUFEN ? PAUSE_SEKUNDEN : 0);
 
 /** Wandelt die Antwort der NHTSA in Beschwerden um. Datensätze ohne Nummer, Text oder lesbares Datum fallen weg. */
 export function normalisiereBeschwerden(rohe: unknown): Beschwerde[] {

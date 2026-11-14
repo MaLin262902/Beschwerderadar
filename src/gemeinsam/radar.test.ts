@@ -33,6 +33,7 @@ import {
   pruefeProblemfelder,
   pruefeZuordnungen,
   rueckrufUrl,
+  pauseSekunden,
   schaetzeAufwand,
   teileInPakete,
   wendeFreigabeAn,
@@ -156,6 +157,11 @@ describe('Einstellungen und Problemfelder', () => {
   it('schätzt den Aufwand für die Warnung vor dem Start', () => {
     expect(schaetzeAufwand(50).aufrufe).toBeLessThan(schaetzeAufwand(1000).aufrufe);
     expect(schaetzeAufwand(1000).pakete).toBe(100);
+    // 50 Beschwerden brauchten im echten Lauf 13 Aufrufe: Die Schätzung liegt nah dran und pausiert dabei noch nicht
+    expect(schaetzeAufwand(50).aufrufe).toBeGreaterThanOrEqual(10);
+    expect(schaetzeAufwand(50).aufrufe).toBeLessThanOrEqual(13);
+    expect(pauseSekunden(schaetzeAufwand(50).aufrufe)).toBe(0);
+    expect(pauseSekunden(schaetzeAufwand(100).aufrufe)).toBeGreaterThan(0);
   });
 });
 

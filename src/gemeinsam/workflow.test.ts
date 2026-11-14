@@ -59,9 +59,12 @@ describe('Aufbau', () => {
   it('Gemini-Aufrufe laufen je Paket in einer Schleife mit Fortschrittsmeldung davor', () => {
     const ziele = (von: string, ausgang: number) => (workflow.connections[von]?.main[ausgang] ?? []).map((z) => z.node);
     expect(ziele('Pakete einzeln abfragen', 1)).toEqual(['Melden: Paket']);
-    expect(ziele('Melden: Paket', 0)).toEqual(['Gemini: Einordnung']);
+    expect(ziele('Melden: Paket', 0)).toEqual(['Pause vor Einordnung']);
+    expect(ziele('Pause vor Einordnung', 0)).toEqual(['Gemini: Einordnung']);
     expect(ziele('Gemini: Einordnung', 0)).toEqual(['Pakete einzeln abfragen']);
     expect(ziele('Bündel-Blöcke einzeln abfragen', 1)).toEqual(['Melden: Block']);
+    expect(ziele('Melden: Block', 0)).toEqual(['Pause vor Zusammenfassung']);
+    expect(ziele('Pause vor Zusammenfassung', 0)).toEqual(['Gemini: Zusammenfassung']);
     expect(ziele('Gemini: Zusammenfassung', 0)).toEqual(['Bündel-Blöcke einzeln abfragen']);
   });
 });
@@ -152,11 +155,20 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
     expect(p.map((x) => x.von)).toEqual([3, 3, 3]);
     expect(p[1].meldung.verlauf[0].text).toBe('Gemini ordnet Paket 2 von 3 ein (10 Beschwerden).');
     expect(p[1].callbackUrl).toBe('http://localhost:5173/api/callback');
+    expect(p[1].pause).toBe(0); // kleiner Lauf: keine Pause nötig
     const text = p[0].anfrage.contents[0].parts[0].text as string;
     expect(text.match(/--- BESCHWERDE Nr\./g)).toHaveLength(10);
     expect(text).not.toContain('odiNumber');
     const schema = p[2].anfrage.generationConfig.responseFormat.text.schema.properties.einordnungen;
     expect([schema.minItems, schema.maxItems]).toEqual([3, 3]);
+  });
+
+  it('große Läufe pausieren vor jedem Aufruf, damit die Minutengrenze der kostenlosen Stufe hält', () => {
+    const viele = { ...bereit, beschwerden: Array.from({ length: 300 }, (_, i) => ({ ...beschwerden[0], odiNumber: 5000 + i })) };
+    const p = ausfuehren('Pakete bilden', { eingabe: {}, knoten: { 'Beschwerden bereit': viele, 'Eingabe prüfen': eingabeOk() } });
+    expect(p).toHaveLength(30);
+    expect(p.every((x) => x.pause === 3)).toBe(true);
+    expect(knoten('Pause vor Einordnung').parameters).toMatchObject({ resume: 'timeInterval', unit: 'seconds' });
   });
 
   it('die Anfrage enthält Zuständigkeit, die gewählten Problemfelder und den Vorschlag nur, solange Platz ist', () => {
@@ -285,7 +297,7 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
     describe('Aufbereitung', () => {
       const buendelErgebnis = () => buendeln(gruppierung([{ label: 'Anzeige fällt aus', odiNummern: alle().slice(0, 12) }, { label: 'Warnung fehlt', odiNummern: alle().slice(12) }]));
       const rueck = { rueckrufe: [{ kampagne: '22V111000', komponente: 'LIGHTS', zusammenfassung: 'Rücklicht fällt aus.', url: 'u', datum: '', folge: '', betroffeneFahrzeuge: null }] };
-      const knotenAufb = () => ({ Bündeln: buendelErgebnis(), 'Rückrufe auswerten': rueck });
+      const knotenAufb = () => ({ Bündeln: buendelErgebnis(), 'Rückrufe auswerten': rueck, 'Beschwerden bereit': bereit });
       const geminiAntwort = (buendel: Json[]) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ buendel }) }] } }] });
       const gut = (nr: number, extra: Json = {}) => ({ nr, saetze: [{ text: 'Das Display fällt aus.', quellen: [1, 2] }, { text: 'Es bleibt dunkel.', quellen: [3] }, { text: 'Neustart hilft nicht.', quellen: [1] }], rueckrufe: [], ...extra });
 

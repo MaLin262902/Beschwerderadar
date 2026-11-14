@@ -94,6 +94,10 @@ const gemini = (name, position, anfrage = '$json.anfrage') =>
     { retryOnFail: true, maxTries: 5, waitBetweenTries: 5000, onError: 'continueRegularOutput' },
   );
 
+/** Kurze Pause vor einem Gemini-Aufruf (Sekunden aus dem Eintrag der Schleife). Bei 0 läuft der Workflow sofort weiter. */
+const pause = (name, position, sekunden) =>
+  neu(name, 'n8n-nodes-base.wait', 1.1, position, { resume: 'timeInterval', amount: `={{ ${sekunden} }}`, unit: 'seconds' }, { webhookId: uuid('pause-' + name) });
+
 const NHTSA = "($env.NHTSA_BASE_URL || 'https://api.nhtsa.gov')";
 const FZG = (feld) => `$('Eingabe prüfen').first().json.fahrzeug.${feld}`;
 const FAHRZEUG_QUERY = `'?make=' + encodeURIComponent(${FZG('make')}) + '&model=' + encodeURIComponent(${FZG('model')}) + '&modelYear=' + ${FZG('modelYear')}`;
@@ -134,7 +138,8 @@ const meldenRueckrufe = melden('Melden: Rückrufe', P(4, 1));
 const pakete = code('Pakete bilden', P(5, 1), 'pakete-bilden.js');
 const paketSchleife = schleife('Pakete einzeln abfragen', P(6, 1));
 const meldenPaket = melden('Melden: Paket', P(7, 1, UNTEN));
-const geminiEinordnung = gemini('Gemini: Einordnung', P(8, 1, UNTEN), "$('Pakete einzeln abfragen').item.json.anfrage");
+const pausePaket = pause('Pause vor Einordnung', P(8, 1, UNTEN), "$('Pakete einzeln abfragen').item.json.pause");
+const geminiEinordnung = gemini('Gemini: Einordnung', P(9, 1, UNTEN), "$('Pakete einzeln abfragen').item.json.anfrage");
 const einordnungAuswerten = code('Einordnung auswerten', P(7, 1), 'einordnung-auswerten.js');
 const einordnungOk = wenn('Einordnung gültig?', P(8, 1));
 const nachfrageNoetig = wenn('Nachfrage nötig?', P(9, 1), '={{ $json.teilweise }}');
@@ -158,7 +163,8 @@ const meldenBuendelung = melden('Melden: Bündelung fertig', P(0, 3));
 const aufbereitungVorbereiten = code('Aufbereitung vorbereiten', P(1, 3), 'aufbereitung-vorbereiten.js');
 const aufbereitungSchleife = schleife('Bündel-Blöcke einzeln abfragen', P(2, 3));
 const meldenBlock = melden('Melden: Block', P(3, 3, UNTEN));
-const geminiAufbereitung = gemini('Gemini: Zusammenfassung', P(4, 3, UNTEN), "$('Bündel-Blöcke einzeln abfragen').item.json.anfrage");
+const pauseBlock = pause('Pause vor Zusammenfassung', P(4, 3, UNTEN), "$('Bündel-Blöcke einzeln abfragen').item.json.pause");
+const geminiAufbereitung = gemini('Gemini: Zusammenfassung', P(5, 3, UNTEN), "$('Bündel-Blöcke einzeln abfragen').item.json.anfrage");
 const aufbereitungAuswerten = code('Aufbereitung auswerten', P(3, 3), 'aufbereitung-auswerten.js');
 const meldenWartet = melden('Melden: Wartet auf Freigabe', P(4, 3), '={{ JSON.stringify({ ...$json.meldung, daten: { ...$json.meldung.daten, resumeUrl: $execution.resumeUrl } }) }}');
 const warten = neu('Warten auf Freigabe', 'n8n-nodes-base.wait', 1.1, P(5, 3), { resume: 'webhook', httpMethod: 'POST', options: {} }, { webhookId: uuid('wait-beschwerde-radar') });
@@ -204,7 +210,8 @@ verbinde(rueckrufeAuswerten, meldenRueckrufe);
 verbinde(meldenRueckrufe, pakete);
 verbinde(pakete, paketSchleife);
 verbinde(paketSchleife, meldenPaket, 1);
-verbinde(meldenPaket, geminiEinordnung);
+verbinde(meldenPaket, pausePaket);
+verbinde(pausePaket, geminiEinordnung);
 verbinde(geminiEinordnung, paketSchleife);
 verbinde(paketSchleife, einordnungAuswerten, 0);
 verbinde(einordnungAuswerten, einordnungOk);
@@ -230,7 +237,8 @@ verbinde(buendelDa, meldenKeine, 1);
 verbinde(meldenBuendelung, aufbereitungVorbereiten);
 verbinde(aufbereitungVorbereiten, aufbereitungSchleife);
 verbinde(aufbereitungSchleife, meldenBlock, 1);
-verbinde(meldenBlock, geminiAufbereitung);
+verbinde(meldenBlock, pauseBlock);
+verbinde(pauseBlock, geminiAufbereitung);
 verbinde(geminiAufbereitung, aufbereitungSchleife);
 verbinde(aufbereitungSchleife, aufbereitungAuswerten, 0);
 verbinde(aufbereitungAuswerten, meldenWartet);

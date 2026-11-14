@@ -2,6 +2,8 @@
 const b = $('Bündeln').first().json;
 const rueckrufe = $('Rückrufe auswerten').first().json.rueckrufe;
 const bloecke = teileInPakete(b.buendel.map(aufbereitungsSicht), BUENDEL_CHUNK);
+// Pause vor jedem Aufruf wie bei der Einordnung, abhängig von der Gesamtzahl der Aufrufe dieses Laufs
+const pause = pauseSekunden(schaetzeAufwand($('Beschwerden bereit').first().json.beschwerden.length).aufrufe);
 
 return bloecke.map((block, i) => ({
   json: {
@@ -10,6 +12,7 @@ return bloecke.map((block, i) => ({
     block: i + 1,
     von: bloecke.length,
     anfrage: baueAufbereitungsAnfrage(block, rueckrufe),
+    pause,
     meldung: { runId: b.runId, verlauf: [{ text: 'Gemini fasst Bündel zusammen: Block ' + (i + 1) + ' von ' + bloecke.length + ' (' + block.length + ' Bündel).' }] },
   },
 }));
