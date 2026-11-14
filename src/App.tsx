@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
-import { n8nStatus, n8nText, type N8nStatus } from './api/client';
+import { n8nStatus, systemStatus, type N8nStatus } from './api/client';
 import { Dashboard } from './dashboard/Dashboard';
+import { Glossar } from './dashboard/Glossar';
 import styles from './App.module.css';
+
+type Ansicht = 'radar' | 'begriffe';
 
 export default function App() {
   const [status, setStatus] = useState<N8nStatus | null>(null);
-  const n8n = n8nText(status);
+  const [ansicht, setAnsicht] = useState<Ansicht>('radar');
+  const system = systemStatus(status);
 
-  // Erreichbarkeit von n8n alle 5 Sekunden prüfen, damit vor der Demo sichtbar ist, ob alles läuft.
+  // Den Zustand des Systems alle 5 Sekunden prüfen, damit vor der Demo sichtbar ist, ob alles läuft.
   useEffect(() => {
     let aktiv = true;
     const pruefen = async () => {
@@ -27,14 +31,37 @@ export default function App() {
       <header className={styles.kopf}>
         <div className={styles.marke}>
           <h1 className={styles.titel}>Beschwerde-Radar</h1>
-          <span className={styles.untertitel}>Honberg Motors · HMI-Entwicklung</span>
+          <span className={styles.untertitel}>Honberg Motors · Cockpit- und HMI-Design</span>
         </div>
-        <span className={styles.n8n} data-stufe={n8n.stufe}>
-          n8n: {n8n.text}
+        <nav className={styles.menue} aria-label="Hauptmenü">
+          <button type="button" aria-current={ansicht === 'radar' ? 'page' : undefined} onClick={() => setAnsicht('radar')}>
+            Radar
+          </button>
+          <button type="button" aria-current={ansicht === 'begriffe' ? 'page' : undefined} onClick={() => setAnsicht('begriffe')}>
+            Fachbegriffe
+          </button>
+        </nav>
+        <span className={styles.systemTipp}>
+          <button type="button" className={styles.system} data-stufe={system.stufe} aria-describedby="system-details">
+            <span className={styles.punkt} aria-hidden="true" />
+            {system.text}
+          </button>
+          <span id="system-details" role="tooltip" className={styles.systemDetails}>
+            {system.zeilen.length === 0 && <span>Wird geprüft …</span>}
+            {system.zeilen.map((z) => (
+              <span key={z.name} data-ok={z.ok === null ? 'offen' : String(z.ok)}>
+                <strong>{z.name}</strong> {z.text}
+              </span>
+            ))}
+          </span>
         </span>
       </header>
       <main className={styles.haupt}>
-        <Dashboard />
+        {/* Das Radar bleibt eingebunden, damit ein laufender Lauf beim Wechsel zu den Fachbegriffen nicht verloren geht. */}
+        <div hidden={ansicht !== 'radar'}>
+          <Dashboard />
+        </div>
+        {ansicht === 'begriffe' && <Glossar />}
       </main>
     </div>
   );

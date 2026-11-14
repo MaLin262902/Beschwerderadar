@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Connect, Plugin } from 'vite';
 import { istFahrzeug, neuerLauf, pruefeMeldung, wendeMeldungAn } from '../src/gemeinsam/lauf';
 import { istOeffentlich, passwortOk } from './auth';
-import { pruefeEntscheidungen } from '../src/gemeinsam/radar';
+import { istFahrzeugErlaubt, pruefeEinstellungen, pruefeEntscheidungen, pruefeZuordnungen } from '../src/gemeinsam/radar';
 import type { Lauf } from '../src/gemeinsam/typen';
 
 interface Eintrag {
@@ -24,6 +24,11 @@ export interface ServerOptionen {
   callbackBasis: string;
   /** Gemeinsames Passwort für alles außer den Rückmeldungen von n8n. Leer: kein Passwort (lokaler Betrieb). */
   passwort?: string;
+  /** Ob ein Gemini-Schlüssel in der .env steht (nur für die Statusanzeige, der Schlüssel selbst bleibt bei n8n). */
+  geminiSchluessel?: boolean;
+  geminiModell?: string;
+  /** Adresse der NHTSA für die Erreichbarkeitsprüfung */
+  nhtsaUrl?: string;
 }
 
 const MAX_LAEUFE = 20;
@@ -61,6 +66,21 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
   const laeufe = new Map<string, Eintrag>();
   const n8n = new URL(optionen.n8nUrl);
 
+  // Erreichbarkeit der NHTSA, höchstens einmal je Minute geprüft
+  let nhtsaStand: { zeit: number; erreichbar: boolean } | null = null;
+  const nhtsaErreichbar = async (): Promise<boolean> => {
+    if (nhtsaStand && Date.now() - nhtsaStand.zeit < 60_000) return nhtsaStand.erreichbar;
+    let erreichbar = false;
+    try {
+      const r = await fetch(optionen.nhtsaUrl ?? 'https://api.nhtsa.gov', { method: 'HEAD', signal: AbortSignal.timeout(3000) });
+      erreichbar = r.status < 500;
+    } catch {
+      erreichbar = false;
+    }
+    nhtsaStand = { zeit: Date.now(), erreichbar };
+    return erreichbar;
+  };
+
   const behalten = () => {
     while (laeufe.size > MAX_LAEUFE) laeufe.delete(laeufe.keys().next().value as string);
   };
@@ -82,17 +102,18 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
         try {
           // GET /api/n8n-status: läuft n8n, und ist der Workflow veröffentlicht (Webhook registriert)?
           if (req.method === 'GET' && teile[0] === 'n8n-status') {
+            const zusatz = { gemini: optionen.geminiSchluessel ?? null, modell: optionen.geminiModell ?? null, nhtsa: await nhtsaErreichbar() };
             try {
               const r = await fetch(new URL('/healthz', n8n), { signal: AbortSignal.timeout(2000) });
-              if (!r.ok) return antworten(res, 200, { erreichbar: false, workflowBereit: null });
+              if (!r.ok) return antworten(res, 200, { erreichbar: false, workflowBereit: null, ...zusatz });
               // Im Testmodus ist der Webhook nur nach "Execute workflow" im Editor registriert, das lässt sich nicht vorab prüfen.
-              if (optionen.webhookPfad !== 'webhook') return antworten(res, 200, { erreichbar: true, workflowBereit: null });
+              if (optionen.webhookPfad !== 'webhook') return antworten(res, 200, { erreichbar: true, workflowBereit: null, ...zusatz });
               // Ein GET auf einen nur für POST registrierten Webhook antwortet anders als auf einen unbekannten Pfad.
               const w = await fetch(new URL('/webhook/beschwerde-radar', n8n), { signal: AbortSignal.timeout(2000) });
               const text = await w.text();
-              return antworten(res, 200, { erreichbar: true, workflowBereit: text.includes('not registered for GET') });
+              return antworten(res, 200, { erreichbar: true, workflowBereit: text.includes('not registered for GET'), ...zusatz });
             } catch {
-              return antworten(res, 200, { erreichbar: false, workflowBereit: null });
+              return antworten(res, 200, { erreichbar: false, workflowBereit: null, ...zusatz });
             }
           }
 
@@ -101,8 +122,10 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
           if (req.method === 'POST' && teile[0] === 'start' && teile.length === 1) {
             const body = JSON.parse(await lesen(req, 100_000));
             if (typeof body.runId !== 'string' || !/^[\w-]{8,80}$/.test(body.runId)) return antworten(res, 400, { fehler: 'runId ungültig' });
-            if (!istFahrzeug(body.fahrzeug)) return antworten(res, 400, { fehler: 'Fahrzeug ungültig' });
-            const lauf = neuerLauf(body.runId, body.fahrzeug);
+            if (!istFahrzeug(body.fahrzeug) || !istFahrzeugErlaubt(body.fahrzeug)) return antworten(res, 400, { fehler: 'Fahrzeug ungültig. Es sind nur die Fahrzeuge der Auswahl möglich.' });
+            const einst = pruefeEinstellungen(body.einstellungen);
+            if (!einst.ok) return antworten(res, 400, { fehler: einst.fehler });
+            const lauf = neuerLauf(body.runId, body.fahrzeug, einst.einstellungen);
             laeufe.set(lauf.runId, { lauf, resumeUrl: null });
             behalten();
             let antwort: Response;
@@ -110,7 +133,7 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
               antwort = await fetch(new URL(`/${optionen.webhookPfad}/beschwerde-radar`, n8n), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ runId: lauf.runId, callbackUrl: `${optionen.callbackBasis}/api/callback`, fahrzeug: lauf.fahrzeug }),
+                body: JSON.stringify({ runId: lauf.runId, callbackUrl: `${optionen.callbackBasis}/api/callback`, fahrzeug: lauf.fahrzeug, einstellungen: lauf.einstellungen }),
                 signal: AbortSignal.timeout(20_000),
               });
             } catch {
@@ -144,7 +167,7 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
           if (teile[0] === 'cache' && teile[1] && /^[a-z0-9-]{3,80}$/.test(teile[1])) {
             const datei = path.join(optionen.cacheOrdner, `${teile[1]}.json`);
             if (req.method === 'POST') {
-              const body = JSON.parse(await lesen(req, 5_000_000));
+              const body = JSON.parse(await lesen(req, 10_000_000));
               if (!Array.isArray(body.beschwerden) || typeof body.abgerufenAm !== 'string') return antworten(res, 400, { fehler: 'Cache-Inhalt ungültig' });
               mkdirSync(optionen.cacheOrdner, { recursive: true });
               writeFileSync(datei, JSON.stringify(body, null, 2), 'utf-8');
@@ -176,9 +199,12 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
             if (!eintrag.lauf.warteAufFreigabe || !eintrag.resumeUrl || !eintrag.lauf.buendel) {
               return antworten(res, 409, { fehler: 'Der Workflow wartet gerade nicht auf eine Freigabe.' });
             }
-            const body = JSON.parse(await lesen(req, 1_000_000));
-            const geprueft = pruefeEntscheidungen(eintrag.lauf.buendel, body.entscheidungen);
+            const body = JSON.parse(await lesen(req, 2_000_000));
+            const felder = eintrag.lauf.einstellungen.problemfelder;
+            const geprueft = pruefeEntscheidungen(eintrag.lauf.buendel, body.entscheidungen, felder);
             if (!geprueft.ok) return antworten(res, 400, { fehler: geprueft.fehler });
+            const zugeordnet = pruefeZuordnungen(eintrag.lauf.buendel, eintrag.lauf.ausgeschlossen ?? [], geprueft.entscheidungen, felder, body.zuordnungen);
+            if (!zugeordnet.ok) return antworten(res, 400, { fehler: zugeordnet.fehler });
             // Nur Pfad und Abfrage der Adresse übernehmen; der Rechner ist immer das konfigurierte n8n.
             const ziel = new URL(eintrag.resumeUrl);
             const resume = new URL(ziel.pathname + ziel.search, n8n);
@@ -187,7 +213,7 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
               antwort = await fetch(resume, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ runId: eintrag.lauf.runId, entscheidungen: geprueft.entscheidungen }),
+                body: JSON.stringify({ runId: eintrag.lauf.runId, entscheidungen: geprueft.entscheidungen, zuordnungen: zugeordnet.zuordnungen }),
                 signal: AbortSignal.timeout(15000),
               });
             } catch (e) {

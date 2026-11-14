@@ -1,13 +1,13 @@
-// Schritt 3a: Anfrage an Gemini, ähnliche Bedienprobleme zu Gruppen zusammenzufassen. Die Einordnung je Beschwerde steht schon fest.
+// Schritt 3a: Anfrage an Gemini, ähnliche Beschwerden zu Gruppen zusammenzufassen. Die Einordnung je Beschwerde steht schon fest.
 const ein = $('Einordnung vollständig').first().json;
 const bedien = ein.einordnungen.filter((e) => e.bedienproblem);
 
 const regeln =
-  'Du fasst Fahrerbeschwerden zu Bündeln zusammen. Du bekommst Beschwerden, die als Bedienproblem eingeordnet wurden, jeweils mit laufender Nr. (1 bis ' + bedien.length + '), ' +
-  'Kategorie, Label und Kurzfassung. Bilde Gruppen aus Beschwerden, die dasselbe Problem aus Sicht der Bedienung beschreiben.\n\n' +
+  'Du fasst Fahrerbeschwerden zu Bündeln zusammen. Du bekommst Beschwerden aus dem Bereich Cockpit und HMI, jeweils mit laufender Nr. (1 bis ' + bedien.length + '), ' +
+  'Problemfeld, Label und Kurzfassung. Bilde Gruppen aus Beschwerden, die dasselbe Problem aus Sicht der Bedienung beschreiben.\n\n' +
   'Regeln:\n' +
   '1. Jede Beschwerde steht in genau einer Gruppe. Keine fehlt, keine steht doppelt.\n' +
-  '2. Gruppiere nur Beschwerden mit derselben Kategorie.\n' +
+  '2. Gruppiere nur Beschwerden mit demselben Problemfeld.\n' +
   '3. Beschwerden, die zu keiner anderen passen, bilden eine Gruppe allein und behalten ihr Label.\n' +
   '4. "label": deutsch, zwei bis fünf Wörter, das gemeinsame Problem allgemein benannt (zum Beispiel "Warnmeldung bei Motorausfall unklar").\n' +
   '5. Entscheidend ist das Symptom aus Sicht der Fahrerin oder des Fahrers (HMI-Perspektive), nicht der technische Auslöser: Beschwerden mit demselben ' +

@@ -1,0 +1,507 @@
+/* Zusätzliche Bausteine des Dashboards: Einstellungen, Systemfenster, Quellen, Rückrufe, Ausgeschlossene, Fachbegriffe.
+   Farbkonzept: Blau = offen oder in Arbeit, Grün = erledigt oder bestätigt, Rot = verworfen oder Fehler. Gelb nur als Hinweis „Vorsicht,
+   nicht geprüft“ (Zwischenspeicher, Vorschläge der KI). */
+
+.leise {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.warnung {
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+
+.fehlerText {
+  color: var(--inversion);
+}
+
+.hinweis {
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 0.92rem;
+}
+
+.zeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+/* Knöpfe */
+
+.knopfLeise,
+.knopfHaupt,
+.klein,
+.stufe {
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-decoration: none;
+}
+
+.knopfHaupt {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.klein {
+  min-height: 34px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.88rem;
+}
+
+.stufe[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.knopfLeise:disabled,
+.knopfHaupt:disabled,
+.klein:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Felder */
+
+.feld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.feld input,
+.feld select,
+.felder input {
+  font: inherit;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.6rem;
+  min-height: 40px;
+  max-width: 100%;
+}
+
+/* Einstellungen */
+
+.dialog {
+  width: min(40rem, 94vw);
+  max-height: 92dvh;
+  padding: 1.2rem 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.gruppe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.gruppe legend {
+  padding: 0 0.4rem;
+  font-weight: 700;
+}
+
+.stufen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.felder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.felder li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.felder input {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialogFuss {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.rueckfrage {
+  flex-basis: 100%;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+/* Systemfenster */
+
+.system {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.systemKopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.systemKopf h2 {
+  font-size: 1rem;
+}
+
+.systemKopf .leise {
+  flex: 1;
+  min-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.systemListe {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  max-height: 11rem;
+  overflow-y: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.86rem;
+}
+
+.systemZeile {
+  display: grid;
+  grid-template-columns: 5.2rem minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.systemZeile time {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.systemDetail summary {
+  cursor: pointer;
+  color: var(--accent);
+  display: inline;
+  margin-left: 0.5rem;
+}
+
+.systemDetail pre {
+  margin: 0.3rem 0 0.6rem;
+  padding: 0.5rem 0.7rem;
+  max-height: 14rem;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+/* Hinweise beim Darüberfahren (Quellen, Rückrufe) */
+
+.tipp {
+  position: relative;
+}
+
+.tippText {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 15;
+  width: min(26rem, 80vw);
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  box-shadow: var(--shadow);
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.tipp:hover > .tippText,
+.tipp:focus-within > .tippText {
+  display: flex;
+}
+
+.zusammenfassung {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.satz {
+  all: unset;
+  cursor: pointer;
+  border-bottom: 1px dotted var(--text-muted);
+}
+
+.satz:hover,
+.satz:focus-visible {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-bottom-color: var(--accent);
+}
+
+.satz:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.markeKi {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--warn);
+  border-radius: 99px;
+  color: var(--warn);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.rueckrufLeiste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.rueckrufSymbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--warn);
+  border-radius: 99px;
+  color: var(--warn);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.zugeordnet {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.9rem;
+}
+
+.zugeordnet ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+
+/* Entscheidung: Rückmeldung im Knopf und Mindestabstand auch bei schmalem Fenster */
+
+.entscheidung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.75rem;
+  margin-top: 0.4rem;
+}
+
+.knopfBestaetigen,
+.knopfVerwerfen {
+  min-width: 9.5rem;
+  min-height: 44px;
+  padding: 0.55rem 1.2rem;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.knopfBestaetigen:hover:not(:disabled) {
+  border-color: var(--korrekt);
+}
+
+.knopfVerwerfen:hover:not(:disabled) {
+  border-color: var(--inversion-strong);
+}
+
+.knopfBestaetigen[aria-pressed='true'] {
+  background: var(--korrekt);
+  border-color: var(--korrekt);
+  color: #08140e;
+}
+
+.knopfVerwerfen[aria-pressed='true'] {
+  background: var(--inversion-strong);
+  border-color: var(--inversion-strong);
+  color: #fff;
+}
+
+.knopfBestaetigen:disabled,
+.knopfVerwerfen:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Freigabe: blau, solange etwas offen ist, grün, wenn alles entschieden ist */
+
+.freigabe {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  align-items: flex-start;
+}
+
+.freigabe[data-stufe='bereit'] {
+  border-color: var(--korrekt);
+  background: var(--korrekt-bg);
+}
+
+/* Karten (Rückrufe, Ausgeschlossene) */
+
+.karte {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.rueckrufListe,
+.ausListe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.rueckrufListe li,
+.ausListe li {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rueckrufListe a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ausListe li[data-zugeordnet='ja'] {
+  border-left: 4px solid var(--korrekt);
+}
+
+.originalText {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.neuForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+}
+
+/* Fachbegriffe */
+
+.glossar {
+  max-width: 900px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.begriffe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+}
+
+.begriffe > div {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.begriffe dt {
+  font-weight: 700;
+}
+
+.begriffe dd {
+  margin: 0.25rem 0 0;
+}

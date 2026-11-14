@@ -2,7 +2,7 @@
  * Messmodus für die Kosten-Nutzen-Rechnung: CSV-Export der Beschwerden für die manuelle Einordnung und der Vergleich
  * von Mensch und KI (prozentuale Übereinstimmung, Cohens Kappa). Benutzt von scripts/export-csv.mjs und scripts/vergleich.mjs.
  */
-import { KATEGORIEN, KEIN_BEDIENPROBLEM } from './radar.ts';
+import { AUSSERHALB, STANDARD_PROBLEMFELDER } from './radar.ts';
 import type { Beschwerde, Einordnung } from './typen';
 
 export interface Urteil {
@@ -10,7 +10,7 @@ export interface Urteil {
   kategorie: string;
 }
 
-export const CSV_KOPF = ['NHTSA-Nummer', 'Eingegangen', 'Text (Original)', 'Bedienproblem (ja/nein)', 'Kategorie'];
+export const CSV_KOPF = ['NHTSA-Nummer', 'Eingegangen', 'Text (Original)', 'Bedienproblem (ja/nein)', 'Problemfeld'];
 
 const feld = (x: string) => (/[;"\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
 
@@ -77,12 +77,12 @@ export function urteileAusCsv(text: string): { urteile: Map<number, Urteil>; pro
       continue;
     }
     if (istNein) {
-      urteile.set(odi, { bedienproblem: false, kategorie: KEIN_BEDIENPROBLEM });
+      urteile.set(odi, { bedienproblem: false, kategorie: AUSSERHALB });
       continue;
     }
-    const treffer = KATEGORIEN.find((k) => k.toLowerCase() === kat.toLowerCase());
-    if (!treffer || treffer === KEIN_BEDIENPROBLEM) {
-      probleme.push(`${odi}: Kategorie fehlt oder ist unbekannt (${kat || 'leer'})`);
+    const treffer = STANDARD_PROBLEMFELDER.find((k) => k.toLowerCase() === kat.toLowerCase());
+    if (!treffer) {
+      probleme.push(`${odi}: Problemfeld fehlt oder ist unbekannt (${kat || 'leer'})`);
       continue;
     }
     urteile.set(odi, { bedienproblem: true, kategorie: treffer });

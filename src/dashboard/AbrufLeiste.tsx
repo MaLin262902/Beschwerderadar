@@ -1,77 +1,100 @@
 import { useState } from 'react';
 import { FAHRZEUGE } from '../gemeinsam/radar';
-import type { Fahrzeug } from '../gemeinsam/typen';
+import type { Einstellungen, Fahrzeug } from '../gemeinsam/typen';
+import { EinstellungenDialog, aufwandText } from './EinstellungenDialog';
+import type { Auswahl } from './useEinstellungen';
 import styles from './Dashboard.module.css';
+import zusatz from './Zusatz.module.css';
 
-const ANDERES = 'anderes';
 const bezeichnung = (f: Fahrzeug) => `${f.make} ${f.model} ${f.modelYear}`;
+/** Ab dieser Menge fragt das Dashboard vor dem Start nach. */
+const WARN_AB = 100;
 
 interface Props {
+  auswahl: Auswahl;
+  onAuswahl: (a: Auswahl) => void;
   startet: boolean;
   /** Ein Lauf ist noch nicht beendet (auch wenn er auf die Freigabe wartet) */
   aktiv: boolean;
   fehler: string | null;
-  onAbrufen: (fahrzeug: Fahrzeug) => void;
+  onAbrufen: (fahrzeug: Fahrzeug, einstellungen: Einstellungen) => void;
 }
 
-/** Auswahl des Fahrzeugs und Knopf „Neue Beschwerden abrufen“. */
-export function AbrufLeiste({ startet, aktiv, fehler, onAbrufen }: Props) {
+/** Auswahl des Fahrzeugs (feste Liste), Einstellungen und Knopf „Neue Beschwerden abrufen“. */
+export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbrufen }: Props) {
   const laeuft = startet || aktiv;
-  const [auswahl, setAuswahl] = useState('0');
-  const [eigenes, setEigenes] = useState({ make: '', model: '', modelYear: String(new Date().getFullYear() - 1) });
-  const eigenGueltig = eigenes.make.trim() && eigenes.model.trim() && /^\d{4}$/.test(eigenes.modelYear);
+  const [dialog, setDialog] = useState(false);
+  const [rueckfrage, setRueckfrage] = useState(false);
+  const { anzahl, problemfelder } = auswahl.einstellungen;
+  const fahrzeug = FAHRZEUGE[auswahl.fahrzeug];
 
-  const fahrzeug = (): Fahrzeug | null =>
-    auswahl === ANDERES
-      ? eigenGueltig ? { make: eigenes.make.trim(), model: eigenes.model.trim(), modelYear: Number(eigenes.modelYear) } : null
-      : FAHRZEUGE[Number(auswahl)];
+  const los = () => {
+    setRueckfrage(false);
+    onAbrufen(fahrzeug, auswahl.einstellungen);
+  };
 
   return (
     <section className={styles.abruf} aria-label="Beschwerden abrufen">
       <label className={styles.feldGruppe}>
         <span>Fahrzeug</span>
-        <select value={auswahl} onChange={(e) => setAuswahl(e.target.value)} disabled={laeuft}>
+        <select value={auswahl.fahrzeug} onChange={(e) => onAuswahl({ ...auswahl, fahrzeug: Number(e.target.value) })} disabled={laeuft}>
           {FAHRZEUGE.map((f, i) => (
             <option key={bezeichnung(f)} value={i}>
               {bezeichnung(f)}
             </option>
           ))}
-          <option value={ANDERES}>Anderes Fahrzeug …</option>
         </select>
       </label>
-      {auswahl === ANDERES && (
-        <>
-          <label className={styles.feldGruppe}>
-            <span>Hersteller</span>
-            <input value={eigenes.make} onChange={(e) => setEigenes({ ...eigenes, make: e.target.value })} placeholder="z. B. Ford" />
-          </label>
-          <label className={styles.feldGruppe}>
-            <span>Modell</span>
-            <input value={eigenes.model} onChange={(e) => setEigenes({ ...eigenes, model: e.target.value })} placeholder="z. B. Mustang Mach-E" />
-          </label>
-          <label className={styles.feldGruppe}>
-            <span>Baujahr</span>
-            <input value={eigenes.modelYear} onChange={(e) => setEigenes({ ...eigenes, modelYear: e.target.value })} inputMode="numeric" maxLength={4} />
-          </label>
-        </>
-      )}
+      <button type="button" className={zusatz.knopfLeise} onClick={() => setDialog(true)} disabled={laeuft}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
+        Einstellungen
+      </button>
       <button
         type="button"
         className={styles.knopfHaupt}
-        disabled={laeuft || fahrzeug() === null}
+        disabled={laeuft}
         onClick={() => {
-          const f = fahrzeug();
-          if (f) onAbrufen(f);
+          if (anzahl > WARN_AB) setRueckfrage(true);
+          else los();
         }}
       >
         {startet ? 'Wird gestartet …' : aktiv ? 'Lauf aktiv …' : 'Neue Beschwerden abrufen'}
       </button>
-      <p className={styles.leise}>Die neuesten 50 Beschwerden der US-Behörde NHTSA stehen hier stellvertretend für interne Kundentickets.</p>
+      <p className={styles.leise}>
+        {anzahl} neueste Beschwerden der US-Behörde NHTSA stehen hier stellvertretend für interne Kundentickets, {problemfelder.length} Problemfelder. Zu ändern unter „Einstellungen“.
+      </p>
+      {rueckfrage && !laeuft && (
+        <div className={zusatz.rueckfrage} role="alertdialog" aria-label="Große Menge bestätigen">
+          <p>
+            <strong>{anzahl} Beschwerden sind eine große Menge:</strong> {aufwandText(anzahl)}. Die kostenlose Stufe von Gemini hat Tageslimits, der Lauf kann länger dauern oder abbrechen.
+          </p>
+          <div className={zusatz.zeile}>
+            <button type="button" className={styles.knopfHaupt} onClick={los}>
+              Trotzdem starten
+            </button>
+            <button type="button" className={zusatz.knopfLeise} onClick={() => setRueckfrage(false)}>
+              Abbrechen
+            </button>
+          </div>
+        </div>
+      )}
       {fehler && (
         <p role="alert" className={styles.sendeFehler}>
           {fehler}
         </p>
       )}
+      <EinstellungenDialog
+        offen={dialog}
+        einstellungen={auswahl.einstellungen}
+        onSpeichern={(e) => {
+          onAuswahl({ ...auswahl, einstellungen: e });
+          setDialog(false);
+        }}
+        onSchliessen={() => setDialog(false)}
+      />
     </section>
   );
 }

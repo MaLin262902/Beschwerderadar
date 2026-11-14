@@ -1,38 +1,54 @@
 # Beschwerde-Radar
 
-Beleg 2 „Das Automatisierungsprojekt“, Modul Digitale Intelligenz (M.Sc. Human Factors). Szenario: HMI-Abteilung der fiktiven
-Firma Honberg Motors. Fahrerbeschwerden werden heute von Hand gelesen und in Excel einsortiert. Das ist monoton und
-uneinheitlich, und Muster fallen spät auf. Das Werkzeug erledigt die Vorarbeit, **ein Mensch gibt die Ergebnisse frei**.
+Beleg 2 „Das Automatisierungsprojekt“, Modul Digitale Intelligenz (M.Sc. Human Factors). Szenario: Entwicklungsabteilung der fiktiven
+Firma Honberg Motors, die Cockpits entwirft (Cockpit- und HMI-Design). Fahrerbeschwerden werden heute von Hand gelesen und in Excel
+einsortiert. Das ist monoton und uneinheitlich, und Muster fallen spät auf. Das Werkzeug erledigt die Vorarbeit, **ein Mensch gibt die Ergebnisse frei**.
 
-Datenquelle sind echte, öffentliche Beschwerden der US-Behörde NHTSA (Complaints-API). Im Szenario stehen sie stellvertretend
-für interne Kundentickets. Alles läuft lokal, gedacht für eine einzelne Live-Vorführung.
+Datenquelle sind echte, öffentliche Beschwerden der US-Behörde NHTSA (Complaints-API) und deren Rückrufe. Im Szenario stehen die Beschwerden
+stellvertretend für interne Kundentickets. Alles läuft lokal auf einem Rechner und kostet nichts (Gemini-Gratisstufe, Cloudflare-Tunnel).
 
-```
-Dashboard (React)           Vite-Server                       n8n (lokal)
- Neue Beschwerden abrufen ─▶ Proxy /n8n ─────────────────────▶ Workflow
- Fortschritt, Bündel      ◀─ /api/lauf ◀── /api/callback ◀──── "Melden"-Knoten nach jedem Schritt
- Freigabe                 ── /api/freigabe ─▶ resumeUrl ──────▶ Wait-Knoten wartet auf den Menschen
-                            cache/ (Zwischenspeicher)  ◀──────── Abruf speichern bzw. lesen
+```mermaid
+flowchart LR
+  D[Dashboard im Browser] -->|Abruf starten| S[Dashboard-Server]
+  S -->|Webhook| N[n8n-Workflow]
+  N -->|NHTSA-API| A[(Beschwerden und Rückrufe)]
+  N -->|Gemini-API| G[(Einordnung, Bündel, Zusammenfassung)]
+  N -->|Meldung nach jedem Schritt| S
+  S -->|Fortschritt, Systemfenster| D
+  D -->|Freigabe durch den Menschen| S
+  S -->|Wait-Knoten wird fortgesetzt| N
+  N --> B[Bericht und Protokoll]
 ```
 
 ## Ablauf des Workflows
 
-1. **Abruf:** Die neuesten 50 Beschwerden zu einem Fahrzeug (Hersteller, Modell, Baujahr) von der NHTSA. Gelingt das, wird der Abruf
-   lokal in `cache/` zwischengespeichert. Fällt die NHTSA aus, nutzt der Workflow den letzten Abruf, und das Dashboard zeigt
-   deutlich **„Zwischengespeicherte Daten vom …“**.
-2. **Einordnung:** Gemini bewertet die Beschwerden in Paketen zu zehn (fünf Aufrufe statt 50, damit die kostenlose Stufe reicht):
-   Bedienproblem ja oder nein, Kategorie aus fester Liste, deutsches Problem-Label, deutsche Kurzfassung, Begründung. Jede Antwort
-   wird gegen das Schema geprüft. Lässt Gemini eine Beschwerde aus (kommt gelegentlich vor), werden genau diese noch einmal abgefragt.
-   **Alles andere Unklare (erfundene Kategorie, Widerspruch, Lücke auch nach der Nachfrage) bricht den Lauf mit klarer Meldung ab. Es wird nichts geraten.**
-3. **Bündelung:** Ein weiterer Gemini-Aufruf fasst ähnliche Bedienprobleme zu Gruppen mit gemeinsamem Label zusammen (nur innerhalb einer
-   Kategorie; jede Beschwerde muss genau einmal vorkommen, sonst Fehler). Ein Bündel ist Kategorie plus Label. Die Zahl der Beschwerden und die
-   davon mit Unfall, Verletzten oder Toten kommen aus den NHTSA-Feldern, nicht von der KI.
-4. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt die Ingenieurin jedes Bündel, ändert die Kategorie oder verwirft es.
-5. **Bericht:** Nur freigegebene Bündel kommen in den Bericht (formatiertes HTML-Dokument, im Dashboard als Seite angezeigt, druck- und als PDF speicherbar). Das Protokoll enthält alle Bündel, die Einordnung jeder
-   Beschwerde und die Korrekturen des Menschen.
+1. **Abruf:** Die neuesten Beschwerden zu einem Fahrzeug von der NHTSA (Menge einstellbar, Standard 50, bis 1000) und die offiziellen Rückrufe
+   zum Fahrzeug. Gelingt der Abruf, wird er lokal in `cache/` zwischengespeichert. Fällt die NHTSA aus, nutzt der Workflow den letzten Abruf,
+   und das Dashboard zeigt deutlich **„Zwischengespeicherte Daten vom …“**. Fallen nur die Rückrufe aus, entfallen allein die Rückruf-Hinweise.
+2. **Einordnung:** Gemini bewertet die Beschwerden in Paketen zu zehn (damit die kostenlose Stufe reicht): im Bereich Cockpit und HMI oder
+   „Außerhalb unseres Bereichs“, Problemfeld aus der eigenen Liste (höchstens zehn), deutsches Problem-Label, Kurzfassung, Begründung. Passt kein
+   Problemfeld, darf die KI ein neues **vorschlagen**; es ist im Dashboard als „neu von der KI vorgeschlagen“ gekennzeichnet und wird bei der
+   Freigabe bestätigt. Jede Antwort wird gegen das Schema geprüft. Lässt Gemini eine Beschwerde aus, werden genau diese noch einmal abgefragt.
+   **Alles andere Unklare (erfundenes Problemfeld, Widerspruch, Lücke auch nach der Nachfrage) bricht den Lauf mit klarer Meldung ab. Es wird nichts geraten.**
+3. **Bündelung:** Ein weiterer Gemini-Aufruf fasst ähnliche Beschwerden zu Gruppen mit gemeinsamem Label zusammen (nur innerhalb eines
+   Problemfelds; jede Beschwerde muss genau einmal vorkommen). Ein Bündel ist Problemfeld plus Label; gleiche Namen werden mit (1) und (2) unterschieden.
+   Die Zahl der Beschwerden und die davon mit Unfall, Verletzten oder Toten kommen aus den NHTSA-Feldern, nicht von der KI.
+4. **Aufbereitung:** Gemini schreibt je Bündel eine Zusammenfassung aus drei bis vier Sätzen. **Jeder Satz nennt seine Quellen** (NHTSA-Nummern); der Code
+   prüft, dass sie zum Bündel gehören. Außerdem schlägt Gemini mögliche Rückrufe aus der abgerufenen Liste vor; Nummern, die dort nicht stehen,
+   werden verworfen. Im Dashboard stehen die Quellen beim Darüberfahren, ein Klick zeigt das Original. Das Rückruf-Symbol ist ein Vorschlag der KI und
+   verlinkt zum offiziellen Rückrufportal der NHTSA. Eine unbrauchbare Antwort bricht den Lauf nicht ab: Das Bündel bleibt dann ohne Zusammenfassung.
+5. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt der Mensch jedes Bündel (zweiter Klick nimmt es zurück), ändert das Problemfeld oder
+   verwirft es. Beschwerden **außerhalb unseres Bereichs** stehen unten in einer eigenen Karte; was doch dazugehört, lässt sich einem Bündel zuordnen
+   oder in einem neuen Bündel sammeln und zählt dann im Bericht mit.
+6. **Bericht:** Nur freigegebene Bündel kommen in den Bericht (HTML-Dokument, im Dashboard angezeigt, druck- und als PDF speicherbar). Das Protokoll enthält
+   alle Bündel, die Einordnung jeder Beschwerde, die Zuordnungen und die Korrekturen des Menschen.
 
-Kategorien: Anzeige fällt aus oder ist unlesbar; Warnung oder Meldung unklar oder fehlt; Bedienung reagiert nicht (Touch, Tasten);
-Zustand des Assistenzsystems unklar; Sprachsteuerung und Infotainment; Sonstiges Bedienproblem; Kein Bedienproblem.
+Standard-Problemfelder (unter „Einstellungen“ änderbar): Anzeige fällt aus oder ist unlesbar; Warnung oder Meldung unklar oder fehlt; Bedienung reagiert nicht
+(Touch, Tasten, Hebel); Assistenzsystem: Anzeige oder Verhalten unklar; Sprachsteuerung und Infotainment; Sonstiges Cockpit-Problem.
+
+**Zuständigkeit:** Im Bereich ist alles, was im Cockpit sichtbar, hörbar oder bedienbar ist (Armaturenbrett, Displays, Warnungen, Tasten, Lenkstockhebel,
+Sprachsteuerung, Assistenzsysteme in Anzeige und Fahrverhalten, technische Themen, die Anzeige oder Assistenz stören). Außerhalb liegen zum Beispiel Türen,
+Reifen und Karosserie. Die Entscheidung trifft die KI nach diesen Regeln, der Mensch kann sie unten korrigieren.
 
 ## Voraussetzungen und Installation
 
@@ -46,7 +62,8 @@ Copy-Item .env.example .env
 
 In `.env` den Schlüssel bei `GEMINI_API_KEY=` eintragen (die Datei steht in `.gitignore`; der Schlüssel wird nur von n8n gelesen).
 Das Modell steht in `GEMINI_MODEL`, Voreinstellung `gemini-3.5-flash-lite`. Ob die kostenlose Stufe dafür reicht, zeigt AI Studio
-unter „Rate limits“. Ein Lauf braucht sechs Gemini-Aufrufe (fünf Pakete, eine Gruppierung), bei ausgelassenen Beschwerden einen weiteren.
+unter „Rate limits“. Ein Lauf mit 50 Beschwerden braucht etwa 13 Gemini-Aufrufe (fünf Pakete, eine Gruppierung, sieben Blöcke Zusammenfassung),
+bei ausgelassenen Beschwerden weitere. 1000 Beschwerden sind rund 140 Aufrufe: Das Dashboard warnt vor dem Start.
 
 ## n8n starten und Workflow importieren
 
@@ -70,7 +87,20 @@ Der Workflow wird erzeugt (`npm run workflow`) aus `n8n/code/` und `src/gemeinsa
 npm run dev
 ```
 
-<http://localhost:5173> öffnen. Oben rechts muss **„n8n: bereit“** stehen.
+<http://localhost:5173> öffnen. Oben rechts muss **„System bereit“** stehen; beim Darüberfahren zeigt es n8n, Workflow, Gemini-Schlüssel und NHTSA.
+Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, HUD, OTA …).
+
+## Einstellungen im Dashboard
+
+- **Menge:** feste Stufen (25 bis 1000) oder eine eigene Zahl von 10 bis 1000. Ab 100 Beschwerden fragt das Dashboard vor dem Start nach und nennt die geschätzten Gemini-Aufrufe und die Dauer.
+- **Problemfelder:** bis zu zehn, frei benennbar. Die Einstellungen bleiben im Browser der jeweiligen Person gespeichert.
+- **Fahrzeug:** nur die feste Auswahl (die sechs Fahrzeuge der Liste in `src/gemeinsam/radar.ts`).
+- **Erneut versuchen:** erscheint bei einem fehlgeschlagenen Lauf und startet ihn mit denselben Einstellungen.
+
+## Mit einem Doppelklick starten (ohne VS Code)
+
+`Radar-starten.cmd` im Projektordner öffnet drei Fenster (n8n, Dashboard mit Passwort, Internet-Tunnel). Die Adresse des Tunnels steht im dritten Fenster.
+Zum Beenden die Fenster schließen. Voraussetzung ist die einmalige Installation oben und der importierte Workflow.
 
 ## Für die Gruppe über einen Link erreichbar (kostenlos, läuft auf einem Rechner)
 
@@ -96,9 +126,10 @@ npm run tunnel
 ## Demo in 5 Schritten
 
 1. Fahrzeug wählen (Voreinstellung Tesla Model 3 2023) und **„Neue Beschwerden abrufen“** klicken.
-2. Die fünf Schritte laufen live durch. Rechts daneben im n8n-Editor ist der Workflow zu sehen (unter *Executions* der Lauf).
-3. Die **Bündelliste** nach Anzahl ansehen: Unfall-Kennzeichnung, deutsche Zusammenfassung, aufklappbare Originaltexte mit NHTSA-Nummer.
-4. Ein Bündel bestätigen, bei einem die Kategorie ändern, eines verwerfen, dann **„Freigabe abschließen“**.
+2. Die sechs Schritte laufen live durch, im **Systemfenster** steht, was gerade passiert (Anfragen und Antworten von Gemini unter „Details“).
+   Parallel ist im n8n-Editor der Workflow zu sehen (unter *Executions* der Lauf).
+3. Die **Bündelliste** ansehen: Zusammenfassung mit Quellen beim Darüberfahren, Rückruf-Hinweis, aufklappbare Originaltexte.
+4. Bündel bestätigen oder verwerfen, bei einem das Problemfeld ändern, unten eine Beschwerde „außerhalb unseres Bereichs“ zuordnen, dann **„Freigabe abschließen“**.
 5. **Bericht und Protokoll** ansehen. Die Dateien liegen in `protokolle/`.
 
 ## Messmodus für die Kosten-Nutzen-Rechnung
@@ -111,7 +142,7 @@ npm run export-csv
 #    anderes Fahrzeug:  npm run export-csv -- --fahrzeug "Ford|Mustang Mach-E|2022"      frisch von der NHTSA: -- --live
 
 # 2. messung\beschwerden-<fahrzeug>.csv in Excel öffnen und die Spalten ausfüllen:
-#    "Bedienproblem (ja/nein)" und bei "ja" die Kategorie (erlaubte Werte: messung\kategorien.txt).
+#    "Bedienproblem (ja/nein)" (ja = im Bereich Cockpit und HMI) und bei "ja" das Problemfeld (erlaubte Werte: messung\kategorien.txt).
 #    Für Mensch gegen Mensch die Datei kopieren und von der zweiten Person ausfüllen lassen. Als CSV speichern.
 
 # 3. Vergleichen (Protokoll des Laufs, ein oder zwei ausgefüllte Dateien):
@@ -125,12 +156,12 @@ Beschwerden, die beide Seiten beurteilt haben. Kappa ist „nicht definiert“, 
 
 | Situation | Was das Dashboard zeigt |
 |---|---|
-| n8n läuft nicht, Workflow nicht veröffentlicht | „n8n: nicht erreichbar“ bzw. „Workflow ist nicht veröffentlicht oder startet noch“ |
+| n8n läuft nicht, Workflow nicht veröffentlicht, Schlüssel fehlt | „System nicht bereit“, beim Darüberfahren steht, was fehlt |
 | `GEMINI_API_KEY` fehlt | Fehler im Schritt „Abruf“ mit Hinweis auf `.env` |
 | NHTSA nicht erreichbar | Zwischengespeicherte Daten vom …; ohne Zwischenspeicher eine klare Fehlermeldung |
 | Fahrzeug unbekannt | „Keine Beschwerden geliefert. Hersteller, Modell und Baujahr prüfen.“ |
-| Gemini ausgefallen oder überlastet | Bis zu vier Versuche je Aufruf, dann Fehler im Schritt „Einordnung“ mit der Meldung von Gemini |
-| KI-Antwort nicht eindeutig | Fehler mit Angabe, was nicht stimmt (Paket, Beschwerde-Nummer) |
+| Gemini ausgefallen oder überlastet | Bis zu fünf Versuche je Aufruf, dann Fehler mit der Meldung von Gemini und der Knopf „Erneut versuchen“ |
+| KI-Antwort nicht eindeutig | Fehler mit Angabe, was nicht stimmt (Paket, Beschwerde-Nummer); bei den Zusammenfassungen stattdessen „Bündel ohne Zusammenfassung“ |
 | n8n meldet länger nichts | Störungsmeldung (30 s am Anfang, sonst 4 Minuten) |
 | Freigabe unvollständig | Die Middleware lehnt ab, solange nicht jedes Bündel entschieden ist |
 
@@ -140,8 +171,11 @@ Ein Neuladen der Seite behält den Lauf (Adresse `?lauf=…`). Noch nicht abgesc
 
 - Wie gut die Bündel sind, hängt an der Gruppierung durch Gemini. Sie fasst vorsichtig zusammen; ähnliche, aber nicht gleiche Probleme bleiben
   getrennt. Viele kleine Bündel sind dann ein ehrliches Ergebnis und kein Fehler.
-- Die Zusammenfassung je Bündel sind die Kurzfassungen der KI (die ersten drei, der Rest steht in den Originaltexten); es gibt keine
-  zweite KI-Zusammenfassung je Bündel.
+- Die Zusammenfassungen und Rückruf-Vorschläge stammen von der KI. Der Code prüft Form, Quellen und Rückrufnummern, nicht ob ein Satz inhaltlich stimmt;
+  deshalb stehen die Quellen dabei, und der Rückruf ist als „Vorschlag der KI, nicht geprüft“ gekennzeichnet.
+- Der Link zum Rückrufportal führt über die Kampagnennummer auf <https://www.nhtsa.gov/recalls>. Die Seite ist eine Anwendung der NHTSA; ob die Suche mit
+  der Nummer vorbelegt ist, hängt von deren Seite ab.
+- Die Fachbegriffe sind von Hand geschrieben und zur Orientierung gedacht, nicht als geprüfte Definition.
 - Gemini lässt gelegentlich eine Beschwerde aus (in zwei von drei echten Läufen bei demselben Paket). Die Anfrage verlangt genau zehn Einträge, und
   fehlende werden einmal nachgefragt. Bleibt eine Lücke, bricht der Lauf mit Meldung ab; dann einfach noch einmal abrufen.
 - Nicht gebaut: Ausweich-KI mit Ollama, Trendansicht über Zeit.
@@ -149,12 +183,12 @@ Ein Neuladen der Seite behält den Lauf (Adresse `?lauf=…`). Noch nicht abgesc
 ## Ordner
 
 ```
-src/dashboard/    Abruf-Leiste, Fortschritt, Bündel, Freigabe, Bericht und Protokoll
+src/dashboard/    Abruf-Leiste, Einstellungen, Fortschritt, Systemfenster, Bündel, Ausgeschlossene, Rückrufe, Fachbegriffe, Bericht
 src/gemeinsam/    radar.ts (Fachlogik), messung.ts (CSV, Kappa), Typen, Prüfung der Meldungen, Tests
 server/           Vite-Middleware: Rückmeldungen von n8n, Freigabe, Zwischenspeicher, Statusprüfung
 n8n/              workflow.json (erzeugt) und code/ (die Code-Knoten als normale JS-Dateien)
 cache/ protokolle/ messung/   lokale Daten (nicht im Repository)
-scripts/          start-n8n.ps1, baue-workflow.mjs, export-csv.mjs, vergleich.mjs
+scripts/          start-n8n.ps1, starte-alles.ps1, baue-workflow.mjs, export-csv.mjs, vergleich.mjs
 ```
 
 Prüfen: `npm test` und `npm run build`. Der alte Stand (Cockpit-Konzept, „Invertix Review Pipeline“) liegt unverändert auf dem Branch

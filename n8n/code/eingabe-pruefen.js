@@ -13,6 +13,8 @@ if (!/^[\w-]{8,80}$/.test(runId)) probleme.push('Die Lauf-ID fehlt oder ist ung�
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(callbackUrl)) probleme.push('Die Rückmelde-Adresse muss auf localhost zeigen.');
 if (!fahrzeug.make || !fahrzeug.model || !Number.isInteger(fahrzeug.modelYear)) probleme.push('Hersteller, Modell und Baujahr werden gebraucht.');
 if (!$env.GEMINI_API_KEY) probleme.push('GEMINI_API_KEY ist nicht gesetzt. Schlüssel in .env eintragen und n8n neu starten (README).');
+const einst = pruefeEinstellungen(body.einstellungen);
+if (!einst.ok) probleme.push(einst.fehler);
 
 if (probleme.length > 0) {
   const text = probleme.join(' ');
@@ -20,6 +22,7 @@ if (probleme.length > 0) {
 }
 
 const modell = $env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const einstellungen = einst.einstellungen;
 return [
   {
     json: {
@@ -28,9 +31,18 @@ return [
       callbackUrl,
       fahrzeug,
       modell,
+      einstellungen,
       // Der Zwischenspeicher liegt in der Middleware (Ordner cache/), erreichbar unter derselben Adresse wie die Rückmeldungen.
       cacheUrl: callbackUrl.replace(/\/api\/callback$/, '/api/cache/' + fahrzeugSchluessel(fahrzeug)),
-      meldung: { runId, ereignisse: [{ schritt: 'abruf', status: 'laeuft' }], daten: { modell } },
+      meldung: {
+        runId,
+        ereignisse: [{ schritt: 'abruf', status: 'laeuft' }],
+        daten: { modell },
+        verlauf: [
+          { text: 'n8n hat den Lauf übernommen: ' + fahrzeug.make + ' ' + fahrzeug.model + ' ' + fahrzeug.modelYear + ', bis zu ' + einstellungen.anzahl + ' Beschwerden, ' + einstellungen.problemfelder.length + ' Problemfelder.' },
+          { text: 'Beschwerden werden bei der NHTSA abgerufen.' },
+        ],
+      },
     },
   },
 ];

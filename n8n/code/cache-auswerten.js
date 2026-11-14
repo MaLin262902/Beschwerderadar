@@ -15,7 +15,7 @@ return [
       ok: true,
       runId: vorher.runId,
       callbackUrl: vorher.callbackUrl,
-      beschwerden: neuesteBeschwerden(antwort.beschwerden, MAX_BESCHWERDEN),
+      beschwerden: neuesteBeschwerden(antwort.beschwerden, vorher.anzahl),
       abgerufenAm: antwort.abgerufenAm,
     },
   },

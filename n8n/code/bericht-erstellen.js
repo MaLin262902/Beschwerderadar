@@ -1,16 +1,27 @@
-// Schritt 5: Entscheidungen des Menschen prüfen, Bericht und Protokoll erstellen. Nur bestätigte Bündel kommen in den Bericht.
+// Schritt 5: Entscheidungen und Zuordnungen des Menschen prüfen, Bericht und Protokoll erstellen. Nur bestätigte Bündel kommen in den Bericht.
 const eingabe = $('Eingabe prüfen').first().json;
 const bereit = $('Beschwerden bereit').first().json;
 const ein = $('Einordnung vollständig').first().json;
-const b = $('Bündeln').first().json;
+const bn = $('Bündeln').first().json;
+const rueckrufe = $('Rückrufe auswerten').first().json.rueckrufe;
+const felder = eingabe.einstellungen.problemfelder;
 const jetzt = new Date().toISOString();
 
 let entschieden = [];
-if (b.hatBuendel) {
+let ausgeschlossen = bn.ausgeschlossen;
+let zuordnungen = [];
+if (bn.hatBuendel) {
+  // Bündel mit Zusammenfassung und Rückruf-Vorschlägen (Ergebnis der Aufbereitung)
+  const buendel = $('Aufbereitung auswerten').first().json.buendel;
   const body = $input.first().json.body || {};
-  const p = pruefeEntscheidungen(b.buendel, body.entscheidungen);
+  const p = pruefeEntscheidungen(buendel, body.entscheidungen, felder);
   if (!p.ok) return fehlerErgebnis(eingabe, 'freigabe', 'Die Freigabe ist unvollständig oder ungültig: ' + p.fehler);
-  entschieden = entscheide(b.buendel, p.entscheidungen, jetzt);
+  const z = pruefeZuordnungen(buendel, bn.ausgeschlossen, p.entscheidungen, felder, body.zuordnungen);
+  if (!z.ok) return fehlerErgebnis(eingabe, 'freigabe', 'Die Zuordnung ist ungültig: ' + z.fehler);
+  const ergebnis = wendeFreigabeAn(buendel, bn.ausgeschlossen, p.entscheidungen, z.zuordnungen, jetzt);
+  entschieden = ergebnis.buendel;
+  ausgeschlossen = ergebnis.ausgeschlossen;
+  zuordnungen = z.zuordnungen;
 }
 
 const protokoll = erstelleProtokoll({
@@ -18,13 +29,18 @@ const protokoll = erstelleProtokoll({
   modell: eingabe.modell,
   fahrzeug: eingabe.fahrzeug,
   quelle: bereit.quelle,
+  einstellungen: eingabe.einstellungen,
   einordnungen: ein.einordnungen,
   buendel: entschieden,
+  ausgeschlossen,
+  zuordnungen,
+  rueckrufe,
   jetzt,
 });
 
 const ordner = $env.PROTOKOLL_ORDNER || '.';
 const base64 = (text) => Buffer.from(text, 'utf-8').toString('base64');
+const z = protokoll.zusammenfassung;
 return [
   {
     json: {
@@ -40,8 +56,12 @@ return [
       berichtPfad: ordner + '/bericht-' + eingabe.runId + '.html',
       meldung: {
         runId: eingabe.runId,
-        ereignisse: b.hatBuendel ? [{ schritt: 'freigabe', status: 'fertig' }, { schritt: 'bericht', status: 'fertig' }] : [{ schritt: 'bericht', status: 'fertig' }],
+        ereignisse: bn.hatBuendel ? [{ schritt: 'freigabe', status: 'fertig' }, { schritt: 'bericht', status: 'fertig' }] : [{ schritt: 'bericht', status: 'fertig' }],
         daten: { protokoll },
+        verlauf: [
+          ...(bn.hatBuendel ? [{ text: 'Freigabe erhalten: ' + z.bestaetigt + ' Bündel bestätigt, ' + z.verworfen + ' verworfen, ' + z.zugeordnet + ' Beschwerden zugeordnet.' }] : []),
+          { text: 'Bericht und Prüfprotokoll erstellt und gespeichert.' },
+        ],
       },
     },
   },

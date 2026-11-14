@@ -33,19 +33,105 @@
   font-size: 0.82rem;
 }
 
+/* Menü */
 
-
-
-.n8n {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+.menue {
+  display: flex;
+  gap: 0.4rem;
 }
 
-.n8n[data-stufe='gut'] {
+.menue button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  min-height: 40px;
+}
+
+.menue button:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.menue button[aria-current='page'] {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+/* Systemstatus mit Details beim Darüberfahren */
+
+.systemTipp {
+  position: relative;
+}
+
+.system {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-height: 40px;
+}
+
+.punkt {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.system[data-stufe='gut'] {
   color: var(--korrekt);
 }
 
-.n8n[data-stufe='warnung'] {
+.system[data-stufe='gut'] .punkt {
+  background: var(--korrekt);
+}
+
+.system[data-stufe='warnung'] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.system[data-stufe='warnung'] .punkt {
+  background: var(--warn);
+}
+
+.systemDetails {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 30;
+  width: min(24rem, 86vw);
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  box-shadow: var(--shadow);
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.systemTipp:hover .systemDetails,
+.systemTipp:focus-within .systemDetails {
+  display: flex;
+}
+
+.systemDetails > span[data-ok='true'] strong {
+  color: var(--korrekt);
+}
+
+.systemDetails > span[data-ok='false'] strong {
   color: var(--warn);
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KATEGORIEN } from './radar';
+import { STANDARD_PROBLEMFELDER as KATEGORIEN } from './radar';
 import { cohensKappa, csvExport, parseCsv, uebereinstimmung, urteileAusCsv, vergleiche } from './messung';
 import type { Beschwerde } from './typen';
 
@@ -28,7 +28,7 @@ describe('CSV', () => {
     const csv = ['NHTSA-Nummer;Eingegangen;Text;Bedienproblem (ja/nein);Kategorie', '1;x;t;ja;Anzeige fällt aus oder ist unlesbar', '2;x;t;Nein;', '3;x;t;;', '4;x;t;vielleicht;', '5;x;t;ja;Erfunden', '6;x;t;ja;kein bedienproblem'].join('\r\n');
     const r = urteileAusCsv(csv);
     expect([...r.urteile.keys()]).toEqual([1, 2]);
-    expect(r.urteile.get(2)).toEqual({ bedienproblem: false, kategorie: 'Kein Bedienproblem' });
+    expect(r.urteile.get(2)).toEqual({ bedienproblem: false, kategorie: 'Außerhalb unseres Bereichs' });
     expect(r.leer).toBe(1);
     expect(r.probleme).toHaveLength(3);
   });

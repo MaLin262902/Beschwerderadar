@@ -17,8 +17,8 @@ function ProtokollTabelle({ p }: { p: Protokoll }) {
   return (
     <>
       <p>
-        {z.beschwerden} Beschwerden eingeordnet, {z.bedienprobleme} Bedienprobleme, {z.buendel} Bündel: {z.bestaetigt} bestätigt, {z.verworfen} verworfen,
-        bei {z.kategorieGeaendert} die Kategorie der KI geändert.
+        {z.beschwerden} Beschwerden eingeordnet, {z.imBereich} im Bereich Cockpit und HMI, {z.ausserhalb} außerhalb. {z.buendel} Bündel: {z.bestaetigt} bestätigt (inklusive von Hand angelegter), {z.verworfen} verworfen,
+        bei {z.kategorieGeaendert} das Problemfeld der KI geändert, {z.zugeordnet} Beschwerden von Hand zugeordnet.
       </p>
       {p.buendel.length > 0 && (
         <table className={styles.tabelle}>
@@ -26,7 +26,7 @@ function ProtokollTabelle({ p }: { p: Protokoll }) {
             <tr>
               <th scope="col">Bündel</th>
               <th scope="col">Beschwerden</th>
-              <th scope="col">Kategorie</th>
+              <th scope="col">Problemfeld</th>
               <th scope="col">Entscheidung</th>
             </tr>
           </thead>

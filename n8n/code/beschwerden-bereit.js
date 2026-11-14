@@ -7,7 +7,10 @@ try {
   // Der Zwischenspeicher-Zweig lief nicht: Die Daten sind live.
 }
 const daten = cache || $('Abruf auswerten').first().json;
+const eingabe = $('Eingabe prüfen').first().json;
 const quelle = { art: cache ? 'cache' : 'live', abgerufenAm: daten.abgerufenAm };
+const n = daten.beschwerden.length;
+const zu = n < eingabe.einstellungen.anzahl ? ' (mehr gibt es zu diesem Fahrzeug nicht)' : '';
 
 return [
   {
@@ -20,7 +23,11 @@ return [
       meldung: {
         runId: daten.runId,
         ereignisse: [{ schritt: 'abruf', status: 'fertig' }, { schritt: 'einordnung', status: 'laeuft' }],
-        daten: { quelle, anzahlBeschwerden: daten.beschwerden.length },
+        daten: { quelle, anzahlBeschwerden: n },
+        verlauf: [
+          { text: cache ? n + ' Beschwerden aus dem Zwischenspeicher gelesen, die NHTSA war nicht erreichbar.' : n + ' Beschwerden frisch von der NHTSA abgerufen' + zu + '.' },
+          { text: 'Offizielle Rückrufe zum Fahrzeug werden abgerufen.' },
+        ],
       },
     },
   },

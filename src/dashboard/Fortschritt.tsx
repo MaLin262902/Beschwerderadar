@@ -9,7 +9,7 @@ const STATUS_TEXT: Record<SchrittStatus, string> = {
   uebersprungen: 'übersprungen',
 };
 
-/** Die sieben Schritte des Workflows. „Wartet auf Freigabe“ ist der Schritt, in dem der Mensch entscheidet. */
+/** Die sechs Schritte des Workflows. „Wartet auf Freigabe“ ist der Schritt, in dem der Mensch entscheidet. */
 export function Fortschritt({ lauf }: { lauf: Lauf | null }) {
   return (
     <ol className={styles.schritte} aria-label="Fortschritt des Workflows">

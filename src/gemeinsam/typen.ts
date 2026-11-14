@@ -6,7 +6,8 @@
 export const SCHRITTE = [
   { id: 'abruf', titel: 'Abruf', text: 'Beschwerden bei der NHTSA abrufen' },
   { id: 'einordnung', titel: 'Einordnung', text: 'Gemini ordnet jede Beschwerde ein' },
-  { id: 'buendelung', titel: 'Bündelung', text: 'Ähnliche Bedienprobleme zusammenfassen' },
+  { id: 'buendelung', titel: 'Bündelung', text: 'Ähnliche Probleme zusammenfassen' },
+  { id: 'aufbereitung', titel: 'Aufbereitung', text: 'Zusammenfassung mit Quellen und mögliche Rückrufe' },
   { id: 'freigabe', titel: 'Freigabe', text: 'Der Mensch prüft jedes Bündel' },
   { id: 'bericht', titel: 'Bericht', text: 'Bericht und Protokoll erstellen' },
 ] as const;
@@ -23,6 +24,12 @@ export interface Fahrzeug {
   modelYear: number;
 }
 
+/** Einstellungen eines Laufs: wie viele Beschwerden, und welche Problemfelder die KI belegen darf. */
+export interface Einstellungen {
+  anzahl: number;
+  problemfelder: string[];
+}
+
 /** Eine Beschwerde, wie sie die NHTSA liefert (nur die benötigten Felder). Unfall und Verletzte kommen von der NHTSA, nicht von der KI. */
 export interface Beschwerde {
   odiNumber: number;
@@ -37,11 +44,15 @@ export interface Beschwerde {
   tote: number;
 }
 
-/** Einordnung einer Beschwerde durch die KI. */
+/**
+ * Einordnung einer Beschwerde durch die KI. `bedienproblem` heißt: im Zuständigkeitsbereich (Cockpit und HMI).
+ * Sonst steht `kategorie` auf „Außerhalb unseres Bereichs“. `vonKi`: Das Problemfeld hat die KI selbst vorgeschlagen.
+ */
 export interface Einordnung {
   odiNumber: number;
   bedienproblem: boolean;
   kategorie: string;
+  vonKi?: boolean;
   label: string;
   kurzfassung: string;
   begruendung: string;
@@ -59,14 +70,55 @@ export interface BuendelBeschwerde {
   tote: number;
 }
 
+/** Ein Satz der Zusammenfassung mit den NHTSA-Nummern der Beschwerden, aus denen er stammt. */
+export interface ZusammenfassungsSatz {
+  text: string;
+  quellen: number[];
+}
+
+/** Rückruf, den die KI als möglicherweise passend vorschlägt. Das ist ein Vorschlag, keine geprüfte Zuordnung. */
+export interface RueckrufVorschlag {
+  kampagne: string;
+  grund: string;
+}
+
 export interface Buendel {
   id: string;
+  /** Problemfeld */
   kategorie: string;
+  /** Das Problemfeld hat die KI vorgeschlagen (steht nicht in der Liste der Einstellungen). */
+  vonKi: boolean;
   label: string;
   anzahl: number;
   /** Beschwerden mit Unfall, Verletzten oder Toten laut NHTSA-Feldern */
   mitUnfall: number;
   beschwerden: BuendelBeschwerde[];
+  /** Beschwerden, die der Mensch aus „Außerhalb unseres Bereichs“ dazugegeben hat */
+  manuellHinzu?: number[];
+  /** Vom Menschen neu angelegtes Bündel */
+  manuell?: boolean;
+  zusammenfassung?: ZusammenfassungsSatz[] | null;
+  rueckrufe?: RueckrufVorschlag[];
+}
+
+/** Beschwerde, die die KI als nicht zuständig eingeordnet hat. Der Mensch kann sie einem Bündel zuordnen. */
+export interface Ausgeschlossen {
+  odiNumber: number;
+  eingegangen: string;
+  label: string;
+  kurzfassung: string;
+  begruendung: string;
+  original: string;
+  unfall: boolean;
+  verletzte: number;
+  tote: number;
+}
+
+export type Ziel = { buendelId: string } | { neu: { label: string; kategorie: string } };
+
+export interface Zuordnung {
+  odiNumber: number;
+  ziel: Ziel;
 }
 
 export type Entscheidungswert = 'bestaetigt' | 'verworfen';
@@ -74,7 +126,7 @@ export type Entscheidungswert = 'bestaetigt' | 'verworfen';
 export interface Entscheidung {
   buendelId: string;
   entscheidung: Entscheidungswert;
-  /** Nur bei „bestaetigt“: neue Kategorie, wenn der Mensch sie ändert */
+  /** Nur bei „bestaetigt“: neues Problemfeld, wenn der Mensch es ändert */
   kategorie?: string;
 }
 
@@ -91,17 +143,50 @@ export interface Quelle {
   abgerufenAm: string;
 }
 
+/** Offizieller Rückruf der NHTSA zum Fahrzeug. */
+export interface Rueckruf {
+  kampagne: string;
+  datum: string;
+  komponente: string;
+  zusammenfassung: string;
+  folge: string;
+  betroffeneFahrzeuge: number | null;
+  url: string;
+}
+
 export interface Protokoll {
   runId: string;
   erstellt: string;
   modell: string;
   fahrzeug: Fahrzeug;
   quelle: Quelle;
+  einstellungen: Einstellungen;
   einordnungen: Einordnung[];
   buendel: EntschiedenesBuendel[];
-  zusammenfassung: { beschwerden: number; bedienprobleme: number; buendel: number; bestaetigt: number; verworfen: number; kategorieGeaendert: number };
+  /** Beschwerden, die außerhalb des Bereichs geblieben sind */
+  ausgeschlossen: Ausgeschlossen[];
+  zuordnungen: Zuordnung[];
+  rueckrufe: Rueckruf[];
+  zusammenfassung: {
+    beschwerden: number;
+    imBereich: number;
+    ausserhalb: number;
+    buendel: number;
+    bestaetigt: number;
+    verworfen: number;
+    kategorieGeaendert: number;
+    zugeordnet: number;
+  };
   /** Bericht als eigenständiges HTML-Dokument */
   bericht: string;
+}
+
+export interface VerlaufEintrag {
+  /** Zeitpunkt, an dem der Dashboard-Server die Meldung erhalten hat (ISO) */
+  zeit: string;
+  text: string;
+  /** Optional aufklappbar: zum Beispiel Anfrage und Antwort einer KI-Abfrage */
+  detail?: { titel: string; text: string }[];
 }
 
 export interface LaufDaten {
@@ -109,6 +194,9 @@ export interface LaufDaten {
   anzahlBeschwerden: number;
   anzahlBedienprobleme: number;
   buendel: Buendel[];
+  ausgeschlossen: Ausgeschlossen[];
+  rueckrufe: Rueckruf[];
+  rueckrufeStatus: 'ok' | 'fehler';
   resumeUrl: string;
   protokoll: Protokoll;
   protokollDatei: string | null;
@@ -127,6 +215,8 @@ export interface Meldung {
   ereignisse?: Ereignis[];
   fehler?: { schritt?: SchrittId; meldung: string };
   daten?: Partial<LaufDaten>;
+  /** Kurze Klartext-Zeilen für das Systemfenster im Dashboard */
+  verlauf?: { text: string; detail?: { titel: string; text: string }[] }[];
 }
 
 /** Zustand eines Laufs, wie ihn die Middleware hält und das Dashboard abfragt. */
@@ -135,17 +225,22 @@ export interface Lauf {
   gestartet: string;
   aktualisiert: string;
   fahrzeug: Fahrzeug;
+  einstellungen: Einstellungen;
   schritte: Record<SchrittId, SchrittStatus>;
   quelle: Quelle | null;
   anzahlBeschwerden: number | null;
   anzahlBedienprobleme: number | null;
   buendel: Buendel[] | null;
+  ausgeschlossen: Ausgeschlossen[] | null;
+  rueckrufe: Rueckruf[] | null;
+  rueckrufeStatus: 'ok' | 'fehler' | null;
   warteAufFreigabe: boolean;
   freigabeGesendet: boolean;
   protokoll: Protokoll | null;
   protokollDatei: string | null;
   berichtDatei: string | null;
   modell: string | null;
+  verlauf: VerlaufEintrag[];
   fehler: { schritt: SchrittId | null; meldung: string } | null;
 }
 

@@ -1,13 +1,15 @@
 // Schritt 3b: Gruppierung der KI prüfen und Bündel bilden. Anzahlen und Unfälle zählt der Code aus den NHTSA-Feldern.
-// Jede Beschwerde muss genau einer Gruppe zugeordnet sein, sonst Fehler. Gruppen mit gemischten Kategorien werden nach Kategorie geteilt.
+// Jede Beschwerde muss genau einer Gruppe zugeordnet sein, sonst Fehler. Gruppen mit gemischten Problemfeldern werden nach Problemfeld geteilt.
 const bereit = $('Beschwerden bereit').first().json;
 const ein = $('Einordnung vollständig').first().json;
 const bedien = ein.einordnungen.filter((e) => e.bedienproblem);
 
 let gruppen = [];
+let beispielAntwort;
 if (bedien.length > 0) {
   const g = geminiDaten($input.first().json);
   if (g.fehler) return fehlerErgebnis(bereit, 'buendelung', 'Gruppierung: ' + g.fehler);
+  beispielAntwort = g.daten;
   // Gemini arbeitet mit der laufenden Nr. (1 bis n), nicht mit den langen NHTSA-Nummern. Die Zuordnung zurück macht dieser Code.
   const kurz = bedien.map((e, i) => ({ ...e, odiNumber: i + 1 }));
   const p = pruefeGruppen(kurz, g.daten);
@@ -16,7 +18,9 @@ if (bedien.length > 0) {
 }
 
 const buendel = bildeBuendel(bereit.beschwerden, ein.einordnungen, gruppen);
+const ausgeschlossen = bildeAusgeschlossene(bereit.beschwerden, ein.einordnungen);
 const hatBuendel = buendel.length > 0;
+const anfrage = bedien.length > 0 ? $('Gruppierung vorbereiten').first().json.anfrage : undefined;
 
 return [
   {
@@ -25,12 +29,23 @@ return [
       runId: bereit.runId,
       callbackUrl: bereit.callbackUrl,
       buendel,
+      ausgeschlossen,
       hatBuendel,
       meldung: {
         runId: bereit.runId,
-        // Ohne Bündel gibt es nichts freizugeben. Die resumeUrl hängt nur der Knoten "Melden: Wartet auf Freigabe" an.
-        ereignisse: [{ schritt: 'buendelung', status: 'fertig' }, { schritt: 'freigabe', status: hatBuendel ? 'laeuft' : 'uebersprungen' }],
-        daten: { buendel },
+        // Ohne Bündel gibt es nichts zusammenzufassen und nichts freizugeben.
+        ereignisse: hatBuendel
+          ? [{ schritt: 'buendelung', status: 'fertig' }, { schritt: 'aufbereitung', status: 'laeuft' }]
+          : [{ schritt: 'buendelung', status: 'fertig' }, { schritt: 'aufbereitung', status: 'uebersprungen' }, { schritt: 'freigabe', status: 'uebersprungen' }],
+        daten: { buendel, ausgeschlossen },
+        verlauf: [
+          verlaufMitDetail(
+            hatBuendel ? bedien.length + ' Beschwerden zu ' + buendel.length + ' Bündeln zusammengefasst.' : 'Keine Beschwerde im Bereich Cockpit und HMI: Es gibt nichts zu bündeln.',
+            anfrage,
+            beispielAntwort,
+          ),
+          ...(hatBuendel ? [{ text: 'Gemini schreibt die Zusammenfassungen mit Quellen und sucht mögliche Rückrufe.' }] : []),
+        ],
       },
     },
   },
