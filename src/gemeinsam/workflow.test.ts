@@ -87,9 +87,22 @@ describe('Eingabe und Abruf', () => {
     expect(kleiner.beschwerden).toHaveLength(25);
   });
 
+  it('wählt Beschwerden aus dem Zeitraum, die neuesten zuerst, und meldet einen leeren Zeitraum', () => {
+    const results = Array.from({ length: 28 }, (_, i) => roh(2000 + i, i + 1));
+    const mit = (zeit: Json) => ausfuehren('Abruf auswerten', { eingabe: { results }, knoten: { 'Eingabe prüfen': eingabeMit({ einstellungen: { anzahl: 10, ...zeit } }) } })[0];
+    const r = mit({ von: '2026-01-10', bis: '2026-01-15' });
+    expect(r.beschwerden.map((b: Json) => b.eingegangen)).toEqual(['2026-01-15', '2026-01-14', '2026-01-13', '2026-01-12', '2026-01-11', '2026-01-10']);
+    expect(r.cacheBody.beschwerden).toHaveLength(28);
+    const leer = mit({ von: '2027-01-01' });
+    expect(leer.fehler).toContain('Im gewählten Zeitraum');
+    expect(leer.fehler).toContain('insgesamt 28');
+    expect(eingabeMit({ einstellungen: { von: '2026-02-01', bis: '2026-01-01' } }).fehler).toContain('Zeitraum');
+    expect(eingabeMit({ einstellungen: { von: '2026-01-10' } }).meldung.verlauf[0].text).toContain('Zeitraum 2026-01-10 bis heute');
+  });
+
   it('technischer Fehler führt zum Zwischenspeicher, unbekanntes Fahrzeug (leere Liste) ist ein Fehler', () => {
     const [f] = ausfuehren('Abruf auswerten', { eingabe: { error: { description: 'connect ECONNREFUSED' } }, knoten: { 'Eingabe prüfen': eingabeOk() } });
-    expect(f).toMatchObject({ live: false, nachCache: true, anzahl: 50 });
+    expect(f).toMatchObject({ live: false, nachCache: true, einstellungen: { anzahl: 50 } });
     for (const text of ['400 - "{\\"count\\":0,\\"results\\":[]}"', '400 - {"count":0,"results":[]}']) {
       const [u] = ausfuehren('Abruf auswerten', { eingabe: { error: { description: text } }, knoten: { 'Eingabe prüfen': eingabeOk() } });
       expect(u.nachCache).toBeUndefined();
@@ -98,9 +111,11 @@ describe('Eingabe und Abruf', () => {
   });
 
   it('ohne Zwischenspeicher meldet der Cache-Knoten den Grund, mit Zwischenspeicher übernimmt er den Abruf', () => {
-    const vorher = { live: false, nachCache: true, runId: 'lauf-abc12345', callbackUrl: 'x', grund: 'ECONNREFUSED', anzahl: 1 };
+    const vorher = { live: false, nachCache: true, runId: 'lauf-abc12345', callbackUrl: 'x', grund: 'ECONNREFUSED', einstellungen: { anzahl: 1, problemfelder: F } };
     expect(ausfuehren('Cache auswerten', { eingabe: { fehler: 'Kein Zwischenspeicher' }, knoten: { 'Abruf auswerten': vorher } })[0].fehler).toContain('ECONNREFUSED');
     const cache = { abgerufenAm: '2026-11-01T08:00:00.000Z', beschwerden: [{ odiNumber: 1, text: 't', eingegangen: '2026-01-01' }] };
+    const ausserhalb = ausfuehren('Cache auswerten', { eingabe: cache, knoten: { 'Abruf auswerten': { ...vorher, einstellungen: { anzahl: 1, problemfelder: F, von: '2027-01-01' } } } })[0];
+    expect(ausserhalb.fehler).toContain('Zeitraum');
     const [c] = ausfuehren('Cache auswerten', { eingabe: cache, knoten: { 'Abruf auswerten': vorher } });
     expect(c).toMatchObject({ ok: true, abgerufenAm: '2026-11-01T08:00:00.000Z' });
     const [b] = ausfuehren('Beschwerden bereit', { eingabe: {}, knoten: { 'Cache auswerten': c, 'Abruf auswerten': vorher, 'Eingabe prüfen': eingabeOk() } });

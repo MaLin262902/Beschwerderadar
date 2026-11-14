@@ -39,7 +39,7 @@ return [
         ereignisse: [{ schritt: 'abruf', status: 'laeuft' }],
         daten: { modell },
         verlauf: [
-          { text: 'n8n hat den Lauf übernommen: ' + fahrzeug.make + ' ' + fahrzeug.model + ' ' + fahrzeug.modelYear + ', bis zu ' + einstellungen.anzahl + ' Beschwerden, ' + einstellungen.problemfelder.length + ' Problemfelder.' },
+          { text: 'n8n hat den Lauf übernommen: ' + fahrzeug.make + ' ' + fahrzeug.model + ' ' + fahrzeug.modelYear + ', bis zu ' + einstellungen.anzahl + ' Beschwerden' + (einstellungen.von || einstellungen.bis ? ' (Zeitraum ' + (einstellungen.von || 'Anfang') + ' bis ' + (einstellungen.bis || 'heute') + ')' : '') + ', ' + einstellungen.problemfelder.length + ' Problemfelder.' },
           { text: 'Beschwerden werden bei der NHTSA abgerufen.' },
         ],
       },

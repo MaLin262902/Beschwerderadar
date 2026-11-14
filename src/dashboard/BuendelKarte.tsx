@@ -65,16 +65,18 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
   const geaendert = kategorie !== b.kategorie;
   const kennung = `b-${b.id}`;
   const [originaleOffen, setOriginaleOffen] = useState(false);
-  const [markiert, setMarkiert] = useState<number | null>(null);
+  // Markierte Beschwerden in der Liste der Originaltexte: die Quellen eines Satzes oder die Beschwerden mit Unfall
+  const [markiert, setMarkiert] = useState<Set<number>>(new Set());
   const markierteZeile = useRef<HTMLLIElement | null>(null);
+  const erste = b.beschwerden.find((x) => markiert.has(x.odiNumber))?.odiNumber ?? null;
 
   useEffect(() => {
-    if (markiert !== null) markierteZeile.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [markiert, originaleOffen]);
+    if (erste !== null) markierteZeile.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [markiert, originaleOffen, erste]);
 
-  const zeigeQuelle = (odi: number) => {
+  const zeige = (odis: number[]) => {
     setOriginaleOffen(true);
-    setMarkiert(odi);
+    setMarkiert(new Set(odis));
   };
   const nutzeZusammenfassung = b.zusammenfassung && b.zusammenfassung.length > 0;
 
@@ -85,9 +87,14 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
         <h3 id={kennung} className={styles.buendelTitel}>{b.label}</h3>
         <span className={styles.anzahl}>{b.anzahl} {b.anzahl === 1 ? 'Beschwerde' : 'Beschwerden'}</span>
         {b.mitUnfall > 0 && (
-          <span className={styles.unfall} title="Laut NHTSA-Feldern Unfall, Verletzte oder Tote. Von der KI nicht geschätzt.">
+          <button
+            type="button"
+            className={styles.unfall}
+            title="Laut NHTSA-Feldern Unfall, Verletzte oder Tote (von der KI nicht geschätzt). Klick zeigt diese Beschwerden."
+            onClick={() => zeige(b.beschwerden.filter((x) => x.unfall || x.verletzte > 0 || x.tote > 0).map((x) => x.odiNumber))}
+          >
             {b.mitUnfall} mit Unfall oder Verletzten
-          </span>
+          </button>
         )}
       </header>
 
@@ -111,15 +118,21 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
       {nutzeZusammenfassung ? (
         <p className={zusatz.zusammenfassung}>
           {b.zusammenfassung!.map((s, i) => (
-            <span key={i} className={zusatz.tipp}>
-              <button type="button" className={zusatz.satz} onClick={() => zeigeQuelle(s.quellen[0])} aria-label={`${s.text} Quellen: ${s.quellen.map((q) => `NHTSA ${q}`).join(', ')}. Zeigt das Original.`}>
-                {s.text}
-              </button>{' '}
-              <span className={zusatz.tippText} role="tooltip">
-                <strong>Quellen dieses Satzes</strong>
-                <span>{s.quellen.map((q) => `NHTSA ${q}`).join(', ')}</span>
-                <span className={zusatz.leise}>Klick zeigt das englische Original.</span>
-              </span>
+            <span key={i}>
+              {s.text}
+              <span className={zusatz.tipp}>
+                <button type="button" className={zusatz.quellenIcon} onClick={() => zeige(s.quellen)} aria-label={`Quellen dieses Satzes: ${s.quellen.map((q) => `NHTSA ${q}`).join(', ')}. Markiert sie in den Originaltexten.`}>
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+                    <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+                  </svg>
+                </button>
+                <span className={zusatz.tippText} role="tooltip">
+                  <strong>Quellen dieses Satzes</strong>
+                  <span>{s.quellen.map((q) => `NHTSA ${q}`).join(', ')}</span>
+                  <span className={zusatz.leise}>Klick markiert diese Beschwerden in den Originaltexten.</span>
+                </span>
+              </span>{' '}
             </span>
           ))}
         </p>
@@ -153,10 +166,24 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
       )}
 
       <details className={styles.originale} open={originaleOffen} onToggle={(e) => setOriginaleOffen((e.currentTarget as HTMLDetailsElement).open)}>
-        <summary>Originaltexte der NHTSA ({b.beschwerden.length})</summary>
+        <summary>
+          Originaltexte der NHTSA ({b.beschwerden.length})
+          {markiert.size > 0 && originaleOffen && (
+            <button
+              type="button"
+              className={zusatz.markierungWeg}
+              onClick={(e) => {
+                e.preventDefault();
+                setMarkiert(new Set());
+              }}
+            >
+              {markiert.size} markiert, Markierung aufheben
+            </button>
+          )}
+        </summary>
         <ul>
           {b.beschwerden.map((x) => (
-            <li key={x.odiNumber} ref={markiert === x.odiNumber ? markierteZeile : undefined} data-markiert={markiert === x.odiNumber ? 'ja' : undefined}>
+            <li key={x.odiNumber} ref={erste === x.odiNumber ? markierteZeile : undefined} data-markiert={markiert.has(x.odiNumber) ? 'ja' : undefined}>
               <p className={styles.originalKopf}>
                 <strong>NHTSA {x.odiNumber}</strong> · eingegangen {datum(x.eingegangen)}
                 {(x.unfall || x.verletzte > 0 || x.tote > 0) && (
@@ -180,7 +207,6 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
         <button type="button" className={zusatz.knopfVerwerfen} aria-pressed={stand.entscheidung === 'verworfen'} disabled={gesperrt} onClick={() => onEntscheiden(stand.entscheidung === 'verworfen' ? undefined : 'verworfen')}>
           {stand.entscheidung === 'verworfen' ? '✕ Verworfen' : 'Verwerfen'}
         </button>
-        {stand.entscheidung && !gesperrt && <span className={zusatz.leise}>Noch einmal klicken nimmt die Entscheidung zurück.</span>}
       </footer>
     </article>
   );

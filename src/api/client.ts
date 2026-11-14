@@ -94,6 +94,24 @@ export async function starteLauf(start: Start): Promise<void> {
   if (!antwort.ok) throw new Error(await lesenFehler(antwort));
 }
 
+export interface Verfuegbar {
+  gesamt: number;
+  aeltestes: string | null;
+  neuestes: string | null;
+  letzte: { monate: number; anzahl: number }[];
+  tage: string[];
+}
+
+/** Anzahl der Beschwerden bei der NHTSA zu einem Fahrzeug der Auswahl (Index in FAHRZEUGE). Gibt null zurück, wenn sie nicht abrufbar ist. */
+export async function holeVerfuegbar(fahrzeug: number): Promise<Verfuegbar | null> {
+  try {
+    const r = await fetch(`/api/verfuegbar/${fahrzeug}`, { cache: 'no-store' });
+    return r.ok ? ((await r.json()) as Verfuegbar) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function holeLauf(runId: string): Promise<Lauf> {
   const r = await fetch(`/api/lauf/${encodeURIComponent(runId)}`, { cache: 'no-store' });
   if (!r.ok) throw new Error(`Lauf nicht abrufbar: ${await lesenFehler(r)}`);

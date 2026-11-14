@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Connect, Plugin } from 'vite';
 import { istFahrzeug, neuerLauf, pruefeMeldung, wendeMeldungAn } from '../src/gemeinsam/lauf';
 import { istOeffentlich, passwortOk } from './auth';
-import { istFahrzeugErlaubt, pruefeEinstellungen, pruefeEntscheidungen, pruefeZuordnungen } from '../src/gemeinsam/radar';
+import { FAHRZEUGE, istFahrzeugErlaubt, normalisiereBeschwerden, pruefeEinstellungen, pruefeEntscheidungen, pruefeZuordnungen, zeitraumUebersicht } from '../src/gemeinsam/radar';
 import type { Lauf } from '../src/gemeinsam/typen';
 
 interface Eintrag {
@@ -81,6 +81,9 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
     return erreichbar;
   };
 
+  // Zahl der Beschwerden je Fahrzeug bei der NHTSA, zehn Minuten gemerkt (für die Zeitraum-Auswahl in den Einstellungen)
+  const uebersichten = new Map<number, { zeit: number; daten: ReturnType<typeof zeitraumUebersicht> }>();
+
   const behalten = () => {
     while (laeufe.size > MAX_LAEUFE) laeufe.delete(laeufe.keys().next().value as string);
   };
@@ -114,6 +117,25 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
               return antworten(res, 200, { erreichbar: true, workflowBereit: text.includes('not registered for GET'), ...zusatz });
             } catch {
               return antworten(res, 200, { erreichbar: false, workflowBereit: null, ...zusatz });
+            }
+          }
+
+          // GET /api/verfuegbar/:nr: wie viele Beschwerden die NHTSA zu einem Fahrzeug der Auswahl führt, insgesamt und je Zeitraum
+          if (req.method === 'GET' && teile[0] === 'verfuegbar' && teile[1] !== undefined) {
+            const nr = Number(teile[1]);
+            const f = FAHRZEUGE[nr];
+            if (!Number.isInteger(nr) || !f) return antworten(res, 404, { fehler: 'Fahrzeug unbekannt' });
+            const gemerkt = uebersichten.get(nr);
+            if (gemerkt && Date.now() - gemerkt.zeit < 600_000) return antworten(res, 200, gemerkt.daten);
+            try {
+              const basis = optionen.nhtsaUrl ?? 'https://api.nhtsa.gov';
+              const r = await fetch(`${basis}/complaints/complaintsByVehicle?make=${encodeURIComponent(f.make)}&model=${encodeURIComponent(f.model)}&modelYear=${f.modelYear}`, { signal: AbortSignal.timeout(25_000) });
+              if (!r.ok) return antworten(res, 502, { fehler: `Die NHTSA antwortet mit HTTP ${r.status}.` });
+              const daten = zeitraumUebersicht(normalisiereBeschwerden(((await r.json()) as { results?: unknown }).results), new Date());
+              uebersichten.set(nr, { zeit: Date.now(), daten });
+              return antworten(res, 200, daten);
+            } catch {
+              return antworten(res, 502, { fehler: 'Die NHTSA ist gerade nicht erreichbar.' });
             }
           }
 

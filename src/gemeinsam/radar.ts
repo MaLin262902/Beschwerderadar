@@ -108,7 +108,16 @@ export function pruefeEinstellungen(x: unknown): { ok: true; einstellungen: Eins
   }
   const felder = pruefeProblemfelder(o.problemfelder === undefined ? STANDARD_PROBLEMFELDER : o.problemfelder);
   if (!felder.ok) return felder;
-  return { ok: true, einstellungen: { anzahl, problemfelder: felder.problemfelder } };
+  const tag = (x: unknown): string | null | undefined => {
+    if (x === undefined || x === null || x === '') return undefined;
+    if (typeof x !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x) || Number.isNaN(Date.parse(x))) return null;
+    return x;
+  };
+  const von = tag(o.von);
+  const bis = tag(o.bis);
+  if (von === null || bis === null) return { ok: false, fehler: 'Der Zeitraum braucht Tage in der Form JJJJ-MM-TT.' };
+  if (von && bis && von > bis) return { ok: false, fehler: 'Der Zeitraum beginnt nach seinem Ende.' };
+  return { ok: true, einstellungen: { anzahl, problemfelder: felder.problemfelder, ...(von ? { von } : {}), ...(bis ? { bis } : {}) } };
 }
 
 /** Grobe Schätzung vor dem Start: KI-Aufrufe und Dauer. Gemini braucht je Aufruf etwa 5 bis 10 Sekunden. */
@@ -140,6 +149,32 @@ export function normalisiereBeschwerden(rohe: unknown): Beschwerde[] {
     });
   }
   return liste;
+}
+
+/** Beschwerden, die im Zeitraum eingegangen sind (Grenzen einschließlich, jeweils optional). */
+export function filtereZeitraum(beschwerden: Beschwerde[], von?: string, bis?: string): Beschwerde[] {
+  return beschwerden.filter((b) => (!von || b.eingegangen >= von) && (!bis || b.eingegangen <= bis));
+}
+
+/** Der Tag vor `monate` Monaten als ISO-Datum (zum Beispiel für „letzte 6 Monate“). */
+export function monateZurueck(heute: Date, monate: number): string {
+  const d = new Date(Date.UTC(heute.getFullYear(), heute.getMonth() - monate, heute.getDate()));
+  return d.toISOString().slice(0, 10);
+}
+
+export const ZEITRAUM_MONATE = [3, 6, 12, 24];
+
+/** Wie viele Beschwerden die NHTSA zu einem Fahrzeug führt, insgesamt und in den letzten Monaten. */
+export function zeitraumUebersicht(beschwerden: Beschwerde[], heute: Date) {
+  const tage = beschwerden.map((b) => b.eingegangen).sort();
+  return {
+    gesamt: beschwerden.length,
+    aeltestes: tage[0] ?? null,
+    neuestes: tage[tage.length - 1] ?? null,
+    /** Alle Eingangstage, aufsteigend: daraus lässt sich die Zahl für jeden Zeitraum bestimmen. */
+    tage,
+    letzte: ZEITRAUM_MONATE.map((monate) => ({ monate, anzahl: filtereZeitraum(beschwerden, monateZurueck(heute, monate)).length })),
+  };
 }
 
 /** Offizielle Rückruf-Seite der NHTSA zu einer Kampagnennummer (die ersten sechs Zeichen, zum Beispiel 22V844). */

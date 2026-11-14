@@ -1,16 +1,30 @@
 import { useCallback, useState } from 'react';
-import { FAHRZEUGE, STANDARD_PROBLEMFELDER, ANZAHL_STANDARD, pruefeEinstellungen } from '../gemeinsam/radar';
+import { ANZAHL_STANDARD, FAHRZEUGE, STANDARD_PROBLEMFELDER, monateZurueck, pruefeEinstellungen, ZEITRAUM_MONATE } from '../gemeinsam/radar';
 import type { Einstellungen } from '../gemeinsam/typen';
 
-const SCHLUESSEL = 'beschwerde-radar-einstellungen-v1';
+const SCHLUESSEL = 'beschwerde-radar-einstellungen-v2';
+
+/** Zeitraum, aus dem die Beschwerden stammen. „monate“ gilt vom Tag des Starts aus gerechnet, „eigen“ sind feste Tage. */
+export type Zeitraum = { art: 'alle' } | { art: 'monate'; monate: number } | { art: 'eigen'; von: string; bis: string };
 
 export interface Auswahl {
   /** Index in FAHRZEUGE */
   fahrzeug: number;
+  /** Menge und Problemfelder (die Grenzen des Zeitraums kommen erst beim Start dazu) */
   einstellungen: Einstellungen;
+  zeitraum: Zeitraum;
 }
 
-const STANDARD: Auswahl = { fahrzeug: 0, einstellungen: { anzahl: ANZAHL_STANDARD, problemfelder: STANDARD_PROBLEMFELDER } };
+const STANDARD: Auswahl = { fahrzeug: 0, einstellungen: { anzahl: ANZAHL_STANDARD, problemfelder: STANDARD_PROBLEMFELDER }, zeitraum: { art: 'alle' } };
+
+const istTag = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x));
+
+function lieseZeitraum(x: unknown): Zeitraum {
+  const z = x as { art?: string; monate?: unknown; von?: unknown; bis?: unknown } | null;
+  if (z?.art === 'monate' && typeof z.monate === 'number' && ZEITRAUM_MONATE.includes(z.monate)) return { art: 'monate', monate: z.monate };
+  if (z?.art === 'eigen' && istTag(z.von) && istTag(z.bis) && z.von <= z.bis) return { art: 'eigen', von: z.von, bis: z.bis };
+  return { art: 'alle' };
+}
 
 /** Liest die gemerkte Auswahl. Der Speicher des Browsers kann fehlen oder gesperrt sein, dann gilt der Standard. */
 function lese(): Auswahl {
@@ -18,7 +32,7 @@ function lese(): Auswahl {
     const roh = JSON.parse(window.localStorage.getItem(SCHLUESSEL) ?? 'null');
     const geprueft = pruefeEinstellungen(roh?.einstellungen);
     if (geprueft.ok && Number.isInteger(roh.fahrzeug) && roh.fahrzeug >= 0 && roh.fahrzeug < FAHRZEUGE.length) {
-      return { fahrzeug: roh.fahrzeug, einstellungen: geprueft.einstellungen };
+      return { fahrzeug: roh.fahrzeug, einstellungen: geprueft.einstellungen, zeitraum: lieseZeitraum(roh.zeitraum) };
     }
   } catch {
     /* kein gültiger Eintrag */
@@ -26,7 +40,20 @@ function lese(): Auswahl {
   return STANDARD;
 }
 
-/** Fahrzeug, Menge und Problemfelder, im Browser gemerkt (nur für diese Person, nicht geteilt). */
+/** Die Grenzen des Zeitraums als Tage, so wie der Workflow sie bekommt. */
+export function grenzen(z: Zeitraum, heute = new Date()): { von?: string; bis?: string } {
+  if (z.art === 'monate') return { von: monateZurueck(heute, z.monate) };
+  if (z.art === 'eigen') return { von: z.von, bis: z.bis };
+  return {};
+}
+
+export const zeitraumText = (z: Zeitraum): string =>
+  z.art === 'alle' ? 'aus dem gesamten Bestand' : z.art === 'monate' ? `der letzten ${z.monate} Monate` : `vom ${z.von.split('-').reverse().join('.')} bis ${z.bis.split('-').reverse().join('.')}`;
+
+/** Menge, Problemfelder und Zeitraum für einen Start. */
+export const fuerStart = (a: Auswahl): Einstellungen => ({ ...a.einstellungen, ...grenzen(a.zeitraum) });
+
+/** Fahrzeug, Menge, Zeitraum und Problemfelder, im Browser gemerkt (nur für diese Person, nicht geteilt). */
 export function useEinstellungen() {
   const [auswahl, setAuswahl] = useState<Auswahl>(lese);
   const aendere = useCallback((neu: Auswahl) => {

@@ -12,6 +12,9 @@ import {
   bildeAusgeschlossene,
   bildeBuendel,
   datumIso,
+  filtereZeitraum,
+  monateZurueck,
+  zeitraumUebersicht,
   entscheide,
   erstelleProtokoll,
   fahrzeugSchluessel,
@@ -80,6 +83,34 @@ describe('Beschwerden aus der NHTSA', () => {
     expect(fahrzeugSchluessel({ make: 'Ford', model: 'Mustang Mach-E', modelYear: 2022 })).toBe('ford-mustang-mach-e-2022');
     expect(istFahrzeugErlaubt({ make: 'Ford', model: 'Mustang Mach-E', modelYear: 2022 })).toBe(true);
     expect(istFahrzeugErlaubt({ make: 'Ford', model: 'Mustang Mach-E', modelYear: 2021 })).toBe(false);
+  });
+});
+
+describe('Zeitraum', () => {
+  const liste = [beschwerde(1, { eingegangen: '2026-01-05' }), beschwerde(2, { eingegangen: '2026-06-15' }), beschwerde(3, { eingegangen: '2026-10-30' })];
+
+  it('filtert mit einschließlichen Grenzen, beide optional', () => {
+    expect(filtereZeitraum(liste).map((b) => b.odiNumber)).toEqual([1, 2, 3]);
+    expect(filtereZeitraum(liste, '2026-06-15').map((b) => b.odiNumber)).toEqual([2, 3]);
+    expect(filtereZeitraum(liste, undefined, '2026-06-15').map((b) => b.odiNumber)).toEqual([1, 2]);
+    expect(filtereZeitraum(liste, '2026-06-16', '2026-10-29')).toEqual([]);
+  });
+
+  it('rechnet Monate zurück und zählt je Zeitraum für die Einstellungen', () => {
+    expect(monateZurueck(new Date(2026, 10, 14), 6)).toBe('2026-05-14');
+    expect(monateZurueck(new Date(2026, 1, 28), 3)).toBe('2025-11-28');
+    const u = zeitraumUebersicht(liste, new Date(2026, 10, 14));
+    expect(u).toMatchObject({ gesamt: 3, aeltestes: '2026-01-05', neuestes: '2026-10-30', tage: ['2026-01-05', '2026-06-15', '2026-10-30'] });
+    expect(u.letzte).toEqual([{ monate: 3, anzahl: 1 }, { monate: 6, anzahl: 2 }, { monate: 12, anzahl: 3 }, { monate: 24, anzahl: 3 }]);
+  });
+
+  it('prüft den Zeitraum in den Einstellungen', () => {
+    expect(pruefeEinstellungen({ von: '2026-01-01', bis: '2026-02-01' })).toMatchObject({ ok: true, einstellungen: { von: '2026-01-01', bis: '2026-02-01' } });
+    expect(pruefeEinstellungen({ von: '2026-02-01', bis: '2026-01-01' }).ok).toBe(false);
+    expect(pruefeEinstellungen({ von: '01.01.2026' }).ok).toBe(false);
+    expect(pruefeEinstellungen({ von: '2026-13-45' }).ok).toBe(false);
+    expect(pruefeEinstellungen({})).toMatchObject({ ok: true });
+    expect('von' in (pruefeEinstellungen({}) as { einstellungen: object }).einstellungen).toBe(false);
   });
 });
 

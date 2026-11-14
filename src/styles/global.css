@@ -131,3 +131,8 @@ a {
   height: 1.15em;
   flex: none;
 }
+
+/* Aufklappbare Zeilen (Originaltext, Details) zeigen den Zeiger */
+summary {
+  cursor: pointer;
+}

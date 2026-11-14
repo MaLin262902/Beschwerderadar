@@ -123,6 +123,7 @@ export function Dashboard() {
                 Lauf {runId}
                 {lauf?.modell ? ` · Modell ${lauf.modell}` : ''}
                 {lauf?.anzahlBeschwerden != null ? ` · ${lauf.anzahlBeschwerden} Beschwerden` : ''}
+                {lauf?.einstellungen.von || lauf?.einstellungen.bis ? ` (Zeitraum ${lauf.einstellungen.von ? new Date(lauf.einstellungen.von).toLocaleDateString('de-DE') : 'Anfang'} bis ${lauf.einstellungen.bis ? new Date(lauf.einstellungen.bis).toLocaleDateString('de-DE') : 'heute'})` : ''}
                 {lauf?.anzahlBedienprobleme != null && lauf.anzahlBeschwerden != null
                   ? `, davon ${lauf.anzahlBedienprobleme} im Bereich Cockpit und HMI und ${lauf.anzahlBeschwerden - lauf.anzahlBedienprobleme} außerhalb`
                   : ''}

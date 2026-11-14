@@ -35,7 +35,7 @@ flowchart LR
    Die Zahl der Beschwerden und die davon mit Unfall, Verletzten oder Toten kommen aus den NHTSA-Feldern, nicht von der KI.
 4. **Aufbereitung:** Gemini schreibt je Bündel eine Zusammenfassung aus drei bis vier Sätzen. **Jeder Satz nennt seine Quellen** (NHTSA-Nummern); der Code
    prüft, dass sie zum Bündel gehören. Außerdem schlägt Gemini mögliche Rückrufe aus der abgerufenen Liste vor; Nummern, die dort nicht stehen,
-   werden verworfen. Im Dashboard stehen die Quellen beim Darüberfahren, ein Klick zeigt das Original. Das Rückruf-Symbol ist ein Vorschlag der KI und
+   werden verworfen. Im Dashboard steht hinter jedem Satz ein kleines Quellen-Symbol: Darüberfahren nennt die NHTSA-Nummern, ein Klick markiert alle diese Beschwerden in den Originaltexten. Das Gleiche macht ein Klick auf „mit Unfall oder Verletzten“ für die betroffenen Beschwerden. Das Rückruf-Symbol ist ein Vorschlag der KI und
    verlinkt zum offiziellen Rückrufportal der NHTSA. Eine unbrauchbare Antwort bricht den Lauf nicht ab: Das Bündel bleibt dann ohne Zusammenfassung.
 5. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt der Mensch jedes Bündel (zweiter Klick nimmt es zurück), ändert das Problemfeld oder
    verwirft es. Beschwerden **außerhalb unseres Bereichs** stehen unten in einer eigenen Karte; was doch dazugehört, lässt sich einem Bündel zuordnen
@@ -92,6 +92,7 @@ Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, H
 
 ## Einstellungen im Dashboard
 
+- **Zeitraum:** alle verfügbaren Beschwerden, die letzten 3, 6, 12 oder 24 Monate oder ein eigener Zeitraum. Die Einstellungen zeigen, wie viele Beschwerden die NHTSA zum gewählten Fahrzeug insgesamt führt und wie viele in jedem Zeitraum.
 - **Menge:** feste Stufen (25 bis 1000) oder eine eigene Zahl von 10 bis 1000. Ab 100 Beschwerden fragt das Dashboard vor dem Start nach und nennt die geschätzten Gemini-Aufrufe und die Dauer.
 - **Problemfelder:** bis zu zehn, frei benennbar. Die Einstellungen bleiben im Browser der jeweiligen Person gespeichert.
 - **Fahrzeug:** nur die feste Auswahl (die sechs Fahrzeuge der Liste in `src/gemeinsam/radar.ts`).

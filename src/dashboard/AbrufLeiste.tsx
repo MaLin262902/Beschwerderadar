@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FAHRZEUGE } from '../gemeinsam/radar';
 import type { Einstellungen, Fahrzeug } from '../gemeinsam/typen';
 import { EinstellungenDialog, aufwandText } from './EinstellungenDialog';
-import type { Auswahl } from './useEinstellungen';
+import { fuerStart, zeitraumText, type Auswahl } from './useEinstellungen';
 import styles from './Dashboard.module.css';
 import zusatz from './Zusatz.module.css';
 
@@ -30,7 +30,7 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
 
   const los = () => {
     setRueckfrage(false);
-    onAbrufen(fahrzeug, auswahl.einstellungen);
+    onAbrufen(fahrzeug, fuerStart(auswahl));
   };
 
   return (
@@ -64,7 +64,7 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
         {startet ? 'Wird gestartet …' : aktiv ? 'Lauf aktiv …' : 'Neue Beschwerden abrufen'}
       </button>
       <p className={styles.leise}>
-        {anzahl} neueste Beschwerden der US-Behörde NHTSA stehen hier stellvertretend für interne Kundentickets, {problemfelder.length} Problemfelder. Zu ändern unter „Einstellungen“.
+        Bis zu {anzahl} Beschwerden {zeitraumText(auswahl.zeitraum)} der US-Behörde NHTSA stehen hier stellvertretend für interne Kundentickets, {problemfelder.length} Problemfelder. Zu ändern unter „Einstellungen“.
       </p>
       {rueckfrage && !laeuft && (
         <div className={zusatz.rueckfrage} role="alertdialog" aria-label="Große Menge bestätigen">
@@ -88,9 +88,9 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
       )}
       <EinstellungenDialog
         offen={dialog}
-        einstellungen={auswahl.einstellungen}
-        onSpeichern={(e) => {
-          onAuswahl({ ...auswahl, einstellungen: e });
+        auswahl={auswahl}
+        onSpeichern={(e, z) => {
+          onAuswahl({ ...auswahl, einstellungen: e, zeitraum: z });
           setDialog(false);
         }}
         onSchliessen={() => setDialog(false)}

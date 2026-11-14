@@ -28,6 +28,10 @@ export interface Fahrzeug {
 export interface Einstellungen {
   anzahl: number;
   problemfelder: string[];
+  /** Nur Beschwerden, die ab diesem Tag (ISO, einschließlich) bei der NHTSA eingegangen sind. Ohne Angabe: kein Anfang. */
+  von?: string;
+  /** … und bis zu diesem Tag (ISO, einschließlich). Ohne Angabe: kein Ende. */
+  bis?: string;
 }
 
 /** Eine Beschwerde, wie sie die NHTSA liefert (nur die benötigten Felder). Unfall und Verletzte kommen von der NHTSA, nicht von der KI. */
