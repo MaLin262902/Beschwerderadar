@@ -9,3 +9,4 @@ messung/*.csv
 messung/auswertung.md
 cache/*
 !cache/.gitkeep
+tools/

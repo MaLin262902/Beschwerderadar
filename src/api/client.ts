@@ -1,9 +1,5 @@
 import type { Entscheidung, Fahrzeug, Lauf } from '../gemeinsam/typen';
 
-/** „webhook“ für den veröffentlichten Workflow, „webhook-test“ für den Testlauf im n8n-Editor. */
-const WEBHOOK_PFAD: string = import.meta.env.VITE_N8N_WEBHOOK_PFAD || 'webhook';
-const ZEITLIMIT_START_MS = 20_000;
-
 export interface Start {
   runId: string;
   fahrzeug: Fahrzeug;
@@ -44,34 +40,20 @@ export function n8nText(s: N8nStatus | null): { text: string; stufe: 'unbekannt'
   return { text: 'bereit', stufe: 'gut' };
 }
 
-/** Legt den Lauf in der Middleware an und startet den Workflow in n8n. Wirft einen verständlichen Fehler. */
+/** Startet den Lauf über den Dashboard-Server (er legt ihn an und ruft n8n auf). Wirft einen verständlichen Fehler. */
 export async function starteLauf(start: Start): Promise<void> {
-  const angelegt = await fetch('/api/lauf', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(start),
-  });
-  if (!angelegt.ok) throw new Error(`Middleware: ${await lesenFehler(angelegt)}`);
-
   let antwort: Response;
   try {
-    antwort = await fetch(`/n8n/${WEBHOOK_PFAD}/beschwerde-radar`, {
+    antwort = await fetch('/api/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ runId: start.runId, callbackUrl: `${window.location.origin}/api/callback`, fahrzeug: start.fahrzeug }),
-      signal: AbortSignal.timeout(ZEITLIMIT_START_MS),
+      body: JSON.stringify(start),
+      signal: AbortSignal.timeout(30_000),
     });
   } catch {
-    throw new Error('n8n ist nicht erreichbar. Läuft n8n auf Port 5678? (README, Schritt „n8n starten“)');
+    throw new Error('Der Dashboard-Server antwortet nicht.');
   }
-  if (antwort.status === 404) {
-    throw new Error(
-      WEBHOOK_PFAD === 'webhook-test'
-        ? 'n8n wartet nicht auf den Testaufruf. Im Editor „Execute workflow“ klicken und erneut prüfen.'
-        : 'n8n kennt den Webhook nicht. Ist der Workflow importiert und veröffentlicht (README)?',
-    );
-  }
-  if (!antwort.ok) throw new Error(`n8n hat den Abruf abgelehnt: ${await lesenFehler(antwort)}`);
+  if (!antwort.ok) throw new Error(await lesenFehler(antwort));
 }
 
 export async function holeLauf(runId: string): Promise<Lauf> {

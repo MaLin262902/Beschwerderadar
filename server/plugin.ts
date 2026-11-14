@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
-import type { Plugin } from 'vite';
+import type { Connect, Plugin } from 'vite';
 import { istFahrzeug, neuerLauf, pruefeMeldung, wendeMeldungAn } from '../src/gemeinsam/lauf';
+import { istOeffentlich, passwortOk } from './auth';
 import { pruefeEntscheidungen } from '../src/gemeinsam/radar';
 import type { Lauf } from '../src/gemeinsam/typen';
 
@@ -19,6 +20,10 @@ export interface ServerOptionen {
   webhookPfad: string;
   /** Ordner für die zwischengespeicherten NHTSA-Abrufe */
   cacheOrdner: string;
+  /** Adresse dieses Servers, wie n8n sie vom selben Rechner erreicht, z. B. http://localhost:5173 */
+  callbackBasis: string;
+  /** Gemeinsames Passwort für alles außer den Rückmeldungen von n8n. Leer: kein Passwort (lokaler Betrieb). */
+  passwort?: string;
 }
 
 const MAX_LAEUFE = 20;
@@ -60,10 +65,18 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
     while (laeufe.size > MAX_LAEUFE) laeufe.delete(laeufe.keys().next().value as string);
   };
 
-  return {
-    name: 'invertix-server',
-    configureServer(server) {
-      server.middlewares.use('/api', async (req, res, weiter) => {
+  const registriere = (middlewares: Connect.Server) => {
+    // Passwortschutz für alles, was nicht n8n selbst vom eigenen Rechner aufruft
+    middlewares.use((req, res, weiter) => {
+      const pfad = (req.url ?? '/').split('?')[0];
+      if (istOeffentlich(pfad) || passwortOk(req.headers.authorization, optionen.passwort)) return weiter();
+      res.statusCode = 401;
+      res.setHeader('WWW-Authenticate', 'Basic realm="Beschwerde-Radar", charset="UTF-8"');
+      res.end('Passwort erforderlich');
+    });
+
+    {
+      middlewares.use('/api', async (req, res, weiter) => {
         const url = new URL(req.url ?? '/', 'http://localhost');
         const teile = url.pathname.split('/').filter(Boolean);
         try {
@@ -83,14 +96,40 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
             }
           }
 
-          // POST /api/lauf: Lauf anlegen, bevor der Workflow gestartet wird
-          if (req.method === 'POST' && teile[0] === 'lauf' && teile.length === 1) {
+          // POST /api/start: Lauf anlegen und den Workflow in n8n starten. Die Rückmelde-Adresse setzt der Server selbst (lokal),
+          // damit n8n nie über die öffentliche Adresse und das Passwort zurückmelden muss.
+          if (req.method === 'POST' && teile[0] === 'start' && teile.length === 1) {
             const body = JSON.parse(await lesen(req, 100_000));
             if (typeof body.runId !== 'string' || !/^[\w-]{8,80}$/.test(body.runId)) return antworten(res, 400, { fehler: 'runId ungültig' });
             if (!istFahrzeug(body.fahrzeug)) return antworten(res, 400, { fehler: 'Fahrzeug ungültig' });
             const lauf = neuerLauf(body.runId, body.fahrzeug);
             laeufe.set(lauf.runId, { lauf, resumeUrl: null });
             behalten();
+            let antwort: Response;
+            try {
+              antwort = await fetch(new URL(`/${optionen.webhookPfad}/beschwerde-radar`, n8n), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ runId: lauf.runId, callbackUrl: `${optionen.callbackBasis}/api/callback`, fahrzeug: lauf.fahrzeug }),
+                signal: AbortSignal.timeout(20_000),
+              });
+            } catch {
+              laeufe.delete(lauf.runId);
+              return antworten(res, 502, { fehler: 'n8n ist nicht erreichbar. Läuft n8n auf Port 5678? (README, Schritt „n8n starten“)' });
+            }
+            if (antwort.status === 404) {
+              laeufe.delete(lauf.runId);
+              return antworten(res, 502, {
+                fehler:
+                  optionen.webhookPfad === 'webhook-test'
+                    ? 'n8n wartet nicht auf den Testaufruf. Im Editor „Execute workflow“ klicken und erneut prüfen.'
+                    : 'n8n kennt den Webhook nicht. Ist der Workflow importiert und veröffentlicht (README)?',
+              });
+            }
+            if (!antwort.ok) {
+              laeufe.delete(lauf.runId);
+              return antworten(res, 502, { fehler: `n8n hat den Abruf abgelehnt (HTTP ${antwort.status}).` });
+            }
             return antworten(res, 201, lauf);
           }
 
@@ -164,6 +203,16 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
           return antworten(res, 400, { fehler: (e as Error).message });
         }
       });
+    }
+  };
+
+  return {
+    name: 'invertix-server',
+    configureServer(server) {
+      registriere(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      registriere(server.middlewares);
     },
   };
 }

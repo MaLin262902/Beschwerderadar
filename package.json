@@ -10,7 +10,9 @@
     "workflow": "node scripts/baue-workflow.mjs",
     "n8n": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-n8n.ps1",
     "export-csv": "node scripts/export-csv.mjs",
-    "vergleich": "node scripts/vergleich.mjs"
+    "vergleich": "node scripts/vergleich.mjs",
+    "online": "vite build && vite preview",
+    "tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-tunnel.ps1"
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.5",

@@ -72,6 +72,27 @@ npm run dev
 
 <http://localhost:5173> öffnen. Oben rechts muss **„n8n: bereit“** stehen.
 
+## Für die Gruppe über einen Link erreichbar (kostenlos, läuft auf einem Rechner)
+
+Ein Rechner betreibt alles (n8n und Dashboard), die anderen öffnen nur einen Link. Das kostet nichts. Der Rechner muss dafür an sein.
+
+```powershell
+# Fenster 1: n8n (wie oben)
+npm run n8n
+
+# Fenster 2: fertiger Build mit Passwortschutz (nicht der Entwicklungsserver)
+npm run online
+
+# Fenster 3: kostenlose Internetadresse (Cloudflare Quick Tunnel, lädt cloudflared beim ersten Mal nach tools\)
+npm run tunnel
+```
+
+- In `.env` bei `DASHBOARD_PASSWORT=` ein gemeinsames Passwort eintragen. Ohne Passwort ist das Dashboard für jeden mit dem Link offen.
+- Der Tunnel druckt eine Adresse `https://….trycloudflare.com`. **Sie ändert sich bei jedem Start des Tunnels.** Diese Adresse und das Passwort an die Gruppe schicken.
+- Ist Port 5173 belegt (zum Beispiel vom Entwicklungsserver), vorher `$env:DASHBOARD_PORT = '5175'` setzen. Dann beide Befehle im selben Fenster starten.
+- Alle nutzen denselben Gemini-Schlüssel und damit dasselbe kostenlose Kontingent. Der Server startet den Workflow selbst und lässt n8n lokal zurückmelden. n8n ist über den Link nicht erreichbar.
+- Einfacher Schutz: ein gemeinsames Passwort (HTTP-Anmeldung). Es ist kein Schutz gegen gezielte Angriffe. Den Tunnel nur laufen lassen, solange er gebraucht wird.
+
 ## Demo in 5 Schritten
 
 1. Fahrzeug wählen (Voreinstellung Tesla Model 3 2023) und **„Neue Beschwerden abrufen“** klicken.
