@@ -140,7 +140,24 @@
   padding: clamp(14px, 1.6vw, 26px) clamp(16px, 2vw, 32px) 3rem;
 }
 
+/* „Neue Auswertung“ ist eine Aktion, kein Menüpunkt: gefüllt und mit Abstand zu allem anderen */
 .menue button.neu {
+  margin: 0 1.25rem 0 2.5rem;
+  padding-inline: 1.3rem;
   border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.menue button.neu:hover {
+  background: color-mix(in srgb, var(--accent) 80%, white);
+  color: var(--accent-text);
+}
+
+@media (max-width: 700px) {
+  .menue button.neu {
+    margin-inline: 0.5rem 0;
+  }
 }
