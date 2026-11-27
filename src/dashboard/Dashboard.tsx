@@ -21,9 +21,11 @@ interface Props {
   neuRef: MutableRefObject<(() => boolean) | null>;
   /** Alle Texte der aktuellen Auswertung, damit das Fachbegriffe-Verzeichnis nur Vorkommendes zeigt (null: keine Auswertung) */
   onTexte: (texte: string | null) => void;
+  /** Meldet, ob der Durchlauf abgeschlossen ist (dann erscheint „Neue Auswertung“) */
+  onFertig: (fertig: boolean) => void;
 }
 
-export function Dashboard({ neuRef, onTexte }: Props) {
+export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
   // Die Lauf-ID steht in der Adresse (?lauf=…), damit ein Neuladen der Seite den laufenden Lauf nicht verliert.
   const [runId, setRunId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('lauf'));
   const { lauf, stoerung } = useLauf(runId);
@@ -66,6 +68,7 @@ export function Dashboard({ neuRef, onTexte }: Props) {
 
   // Nach dem Durchlauf wird die Leiste zur dezenten Zeile, davor ist sie offen.
   useEffect(() => setLeisteOffen(!durchlaufFertig), [durchlaufFertig]);
+  useEffect(() => onFertig(durchlaufFertig), [durchlaufFertig, onFertig]);
 
   const korpus = lauf?.buendel
     ? [
@@ -223,7 +226,7 @@ export function Dashboard({ neuRef, onTexte }: Props) {
               <p>Die NHTSA war nicht erreichbar. Dieser Lauf nutzt den letzten erfolgreichen Abruf.</p>
             </div>
           )}
-          {lauf?.quelle?.art === 'live' && <p className={styles.leise}>Frisch bei der NHTSA abgerufen am {datumZeit(lauf.quelle.abgerufenAm)}.</p>}
+          {lauf?.quelle?.art === 'live' && <p className={styles.leise}>Aktuell bei der NHTSA abgerufen am {datumZeit(lauf.quelle.abgerufenAm)}.</p>}
 
           {lauf?.fehler && (
             <div className={styles.fehler} role="alert">

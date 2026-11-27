@@ -649,6 +649,10 @@ button.unfall:focus-visible {
   animation: puls 1.2s ease-in-out infinite;
 }
 
+.problemLeiste[data-pulsiert='ja'] .problemZahl {
+  animation: puls 1.2s ease-in-out infinite;
+}
+
 .problemZahl {
   display: grid;
   place-items: center;
@@ -680,11 +684,4 @@ button.unfall:focus-visible {
 
 .buendel {
   scroll-margin-top: 6rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .problemLeiste[data-pulsiert='ja'] {
-    animation: none;
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent);
-  }
 }

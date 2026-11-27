@@ -100,7 +100,7 @@ Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, H
 
 ## Bedienung
 
-- Nach dem Durchlauf schrumpft die obere Leiste auf eine Zeile. **„Neue Auswertung“** im Kopf führt zurück zum Anfang.
+- Nach dem Durchlauf schrumpft die obere Leiste auf eine Zeile. Dann erscheint im Kopf **„Neue Auswertung“** und führt zurück zum Anfang.
 - Die gefundenen Probleme liegen in einer eingeklappten Leiste. Sie pulsiert, sobald geprüft werden kann; ein Klick klappt alle aus.
 - Rückruf-Vorschläge öffnen per Klick. Rückrufe und „Außerhalb unseres Bereichs“ sind am Ende eingeklappt.
 - **„Freigabe abschließen“** springt zum nächsten offenen Problem, bis alle entschieden sind.

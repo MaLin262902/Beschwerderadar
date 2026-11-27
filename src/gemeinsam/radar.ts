@@ -778,7 +778,7 @@ export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
 <body><div class="seite">
 <div class="kopf"><div><div class="firma">Honberg Motors · Cockpit- und HMI-Design</div><h1>Honberg Insight: ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</h1></div><div class="datum">Erstellt am ${esc(datumDe(p.erstellt))}<br>Lauf ${esc(p.runId)}</div></div>
 <p>Auswertung von Fahrerbeschwerden zu Cockpit und Bedienung. Grundlage sind öffentliche Beschwerden der US-Behörde NHTSA, die hier stellvertretend für interne Kundentickets stehen.</p>
-${cache ? `<div class="hinweis"><strong>Zwischengespeicherte Daten vom ${esc(datumDe(p.quelle.abgerufenAm))}.</strong> Die NHTSA war beim Abruf nicht erreichbar.</div>` : `<p class="meta">Daten frisch bei der NHTSA abgerufen am ${esc(datumDe(p.quelle.abgerufenAm))}.</p>`}
+${cache ? `<div class="hinweis"><strong>Zwischengespeicherte Daten vom ${esc(datumDe(p.quelle.abgerufenAm))}.</strong> Die NHTSA war beim Abruf nicht erreichbar.</div>` : `<p class="meta">Daten aktuell bei der NHTSA abgerufen am ${esc(datumDe(p.quelle.abgerufenAm))}.</p>`}
 <div class="kennzahlen">${kennzahl(z.beschwerden, 'Beschwerden geprüft')}${kennzahl(z.imBereich, 'im Bereich Cockpit und HMI')}${kennzahl(z.ausserhalb, 'außerhalb unseres Bereichs')}${kennzahl(z.buendel, 'Probleme gebildet')}${kennzahl(z.bestaetigt, 'Probleme bestätigt')}${kennzahl(z.verworfen, 'Probleme verworfen')}${kennzahl(z.kategorieGeaendert, 'Problemfelder geändert')}${kennzahl(z.zugeordnet, 'Beschwerden vom Nutzer zugeordnet')}</div>
 <h2>Freigegebene Probleme</h2>
 ${tabelle}

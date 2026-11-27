@@ -180,8 +180,6 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
             </div>
           </section>
 
-          <span className={styles.oder} aria-hidden="true">oder</span>
-
           <section className={styles.wahl} data-aktiv={nachAnzahl ? 'nein' : 'ja'}>
             {wahlKopf('zeitraum', 'Nach Zeitraum', `Alle aus dieser Zeit, höchstens ${MAX_BESCHWERDEN}`)}
             <div className={styles.wahlInhalt}>

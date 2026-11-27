@@ -97,7 +97,7 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
         {startet ? 'Wird gestartet …' : prueft ? 'Menge wird geprüft …' : aktiv ? 'Lauf aktiv …' : 'Neue Beschwerden abrufen'}
       </button>
       {einklappbar && (
-        <button type="button" className={zusatz.klein} onClick={() => onOffen(false)} aria-expanded="true">
+        <button type="button" className={`${zusatz.klein} ${zusatz.einklappen}`} onClick={() => onOffen(false)} aria-expanded="true">
           Einklappen
         </button>
       )}

@@ -26,7 +26,7 @@ return [
         ereignisse: [{ schritt: 'abruf', status: 'fertig' }, { schritt: 'einordnung', status: 'laeuft' }],
         daten: { quelle, anzahlBeschwerden: n },
         verlauf: [
-          { text: cache ? n + ' Beschwerden aus dem Zwischenspeicher gelesen, die NHTSA war nicht erreichbar.' : n + ' Beschwerden frisch von der NHTSA abgerufen' + zu + '.' },
+          { text: cache ? n + ' Beschwerden aus dem Zwischenspeicher gelesen, die NHTSA war nicht erreichbar.' : n + ' Beschwerden aktuell von der NHTSA abgerufen' + zu + '.' },
           { text: 'Offizielle Rückrufe zum Fahrzeug werden abgerufen.' },
         ],
       },

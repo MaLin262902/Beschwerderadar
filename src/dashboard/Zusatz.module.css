@@ -537,20 +537,9 @@
 
 .entwederOder {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
   gap: 0.8rem;
-}
-
-.oder {
-  align-self: center;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  background: var(--surface-2);
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: 0.8rem;
 }
 
 .wahl {
@@ -653,10 +642,6 @@
   .entwederOder {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .oder {
-    justify-self: center;
-  }
 }
 
 /* Leiste nach dem Durchlauf: eine dezente Zeile */
@@ -672,6 +657,13 @@
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: 0.85rem;
+}
+
+/* „Einklappen“ sitzt oben rechts, an derselben Stelle wie vorher „Fahrzeug und Einstellungen anzeigen“ */
+
+.einklappen {
+  align-self: flex-start;
+  margin: -0.6rem -0.2rem 0 auto;
 }
 
 /* Rückruf-Vorschlag: öffnet nur per Klick und schiebt den Inhalt darunter, statt ihn zu verdecken */

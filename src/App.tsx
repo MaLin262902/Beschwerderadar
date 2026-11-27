@@ -12,6 +12,8 @@ export default function App() {
   const system = systemStatus(status);
   const [texte, setTexte] = useState<string | null>(null);
   const neueAuswertung = useRef<(() => boolean) | null>(null);
+  // Der Knopf „Neue Auswertung“ erscheint erst, wenn ein Durchlauf abgeschlossen ist.
+  const [durchlaufFertig, setDurchlaufFertig] = useState(false);
 
   // Den Zustand des Systems alle 5 Sekunden prüfen, damit vor der Demo sichtbar ist, ob alles läuft.
   useEffect(() => {
@@ -42,15 +44,17 @@ export default function App() {
           <button type="button" aria-current={ansicht === 'begriffe' ? 'page' : undefined} onClick={() => setAnsicht('begriffe')}>
             Fachbegriffe
           </button>
-          <button
-            type="button"
-            className={styles.neu}
-            onClick={() => {
-              if (neueAuswertung.current?.()) setAnsicht('radar');
-            }}
-          >
-            Neue Auswertung
-          </button>
+          {durchlaufFertig && (
+            <button
+              type="button"
+              className={styles.neu}
+              onClick={() => {
+                if (neueAuswertung.current?.()) setAnsicht('radar');
+              }}
+            >
+              Neue Auswertung
+            </button>
+          )}
         </nav>
         <span className={styles.systemTipp}>
           <button type="button" className={styles.system} data-stufe={system.stufe} aria-describedby="system-details">
@@ -70,7 +74,7 @@ export default function App() {
       <main className={styles.haupt}>
         {/* Die Auswertung bleibt eingebunden, damit ein laufender Lauf beim Wechsel zu den Fachbegriffen nicht verloren geht. */}
         <div hidden={ansicht !== 'radar'}>
-          <Dashboard neuRef={neueAuswertung} onTexte={setTexte} />
+          <Dashboard neuRef={neueAuswertung} onTexte={setTexte} onFertig={setDurchlaufFertig} />
         </div>
         {ansicht === 'begriffe' && <Glossar texte={texte} />}
       </main>
