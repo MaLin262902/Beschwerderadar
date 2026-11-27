@@ -19,7 +19,7 @@ New-Item -ItemType Directory -Force -Path $protokolle | Out-Null
 
 # Der Workflow liest Schluessel und Pfade aus der Umgebung ($env) und schreibt Protokolle in diesen Ordner.
 $env:N8N_BLOCK_ENV_ACCESS_IN_NODE = 'false'
-$env:PROTOKOLL_ORDNER = ($protokolle -replace '\', '/')
+$env:PROTOKOLL_ORDNER = $protokolle.Replace('\', '/')
 $env:N8N_RESTRICT_FILE_ACCESS_TO = $protokolle
 $env:N8N_DIAGNOSTICS_ENABLED = 'false'
 $env:N8N_VERSION_NOTIFICATIONS_ENABLED = 'false'

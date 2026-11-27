@@ -1,6 +1,6 @@
 // Schritt 4b: Zusammenfassungen und Rückruf-Vorschläge prüfen. Eine unbrauchbare Antwort bricht den Lauf nicht ab:
-// Das Bündel bleibt dann ohne Zusammenfassung, und das Dashboard sagt es. Rückrufe, die nicht in der NHTSA-Liste stehen, werden verworfen.
-const b = $('Bündeln').first().json;
+// Das Problem bleibt dann ohne Zusammenfassung, und das Dashboard sagt es. Rückrufe, die nicht in der NHTSA-Liste stehen, werden verworfen.
+const b = $('Probleme bilden').first().json;
 const rueckrufe = $('Rückrufe auswerten').first().json.rueckrufe.slice(0, RUECKRUFE_IM_PROMPT);
 const vorbereitet = $('Aufbereitung vorbereiten').all();
 const antworten = $input.all();
@@ -28,14 +28,14 @@ const ohne = buendel.length - ergebnisse.size;
 const mitRueckruf = buendel.filter((x) => x.rueckrufe.length > 0).length;
 const verlauf = [
   verlaufMitDetail(
-    ergebnisse.size + ' von ' + buendel.length + ' Bündeln zusammengefasst, bei ' + mitRueckruf + ' passt möglicherweise ein Rückruf.',
+    ergebnisse.size + ' von ' + buendel.length + ' Problemen zusammengefasst, bei ' + mitRueckruf + ' passt möglicherweise ein Rückruf.',
     beispiel && beispiel.anfrage,
     beispiel && beispiel.antwort,
   ),
 ];
-if (ohne > 0) verlauf.push({ text: ohne + ' Bündel ohne Zusammenfassung, weil die Antwort von Gemini fehlte oder nicht prüfbar war. Die Beschwerden selbst sind unverändert einsehbar.' });
+if (ohne > 0) verlauf.push({ text: ohne + ' Probleme ohne Zusammenfassung, weil die Antwort von Gemini fehlte oder nicht prüfbar war. Die Beschwerden selbst sind unverändert einsehbar.' });
 if (verworfen > 0) verlauf.push({ text: verworfen + ' Rückruf-Vorschläge verworfen, weil sie nicht in der Liste der NHTSA standen.' });
-verlauf.push({ text: 'Wartet auf die Freigabe durch den Menschen.' });
+verlauf.push({ text: 'Wartet auf die Freigabe durch den Nutzer.' });
 
 return [
   {

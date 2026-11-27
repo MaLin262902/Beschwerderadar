@@ -62,10 +62,10 @@ describe('Aufbau', () => {
     expect(ziele('Melden: Paket', 0)).toEqual(['Pause vor Einordnung']);
     expect(ziele('Pause vor Einordnung', 0)).toEqual(['Gemini: Einordnung']);
     expect(ziele('Gemini: Einordnung', 0)).toEqual(['Pakete einzeln abfragen']);
-    expect(ziele('Bündel-Blöcke einzeln abfragen', 1)).toEqual(['Melden: Block']);
+    expect(ziele('Problem-Blöcke einzeln abfragen', 1)).toEqual(['Melden: Block']);
     expect(ziele('Melden: Block', 0)).toEqual(['Pause vor Zusammenfassung']);
     expect(ziele('Pause vor Zusammenfassung', 0)).toEqual(['Gemini: Zusammenfassung']);
-    expect(ziele('Gemini: Zusammenfassung', 0)).toEqual(['Bündel-Blöcke einzeln abfragen']);
+    expect(ziele('Gemini: Zusammenfassung', 0)).toEqual(['Problem-Blöcke einzeln abfragen']);
   });
 });
 
@@ -136,7 +136,7 @@ describe('Eingabe und Abruf', () => {
   });
 });
 
-describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
+describe('Einordnung, Nachfrage, Gruppierung, Probleme und Bericht', () => {
   const beschwerden = Array.from({ length: 23 }, (_, i) => ({ odiNumber: 100 + i, text: `Text ${i}`, eingegangen: '2026-01-01', vorfall: null, komponenten: '', unfall: i === 0, feuer: false, verletzte: 0, tote: 0 }));
   const bereit = { runId: 'lauf-abc12345', callbackUrl: 'http://localhost:5173/api/callback', beschwerden, quelle: { art: 'live', abgerufenAm: '2026-11-09T10:00:00.000Z' } };
   const pakete = [beschwerden.slice(0, 10), beschwerden.slice(10, 20), beschwerden.slice(20)];
@@ -247,7 +247,7 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
     expect(e.meldung.fehler.schritt).toBe('einordnung');
   });
 
-  describe('Gruppierung, Bündel, Aufbereitung', () => {
+  describe('Gruppierung, Probleme, Aufbereitung', () => {
     const teil = () => auswerten(pakete.map((p) => antwort(p, (e, k) => (k === 9 ? { ...e, bedienproblem: false, kategorie: AUSSERHALB, label: 'Tür klemmt' } : e))));
     const ein = () => vollstaendig(teil());
     const gruppierung = (gruppen: Json[]) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ gruppen }) }] } }] });
@@ -256,7 +256,7 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
     const alle = () => Array.from({ length: imBereich() }, (_, i) => i + 1);
     const grundKnoten = () => ({ 'Beschwerden bereit': bereit, 'Einordnung vollständig': ein(), 'Eingabe prüfen': eingabeOk() });
     const buendeln = (antwortGemini: Json) =>
-      ausfuehren('Bündeln', { eingabe: antwortGemini, knoten: { ...grundKnoten(), 'Gruppierung vorbereiten': ausfuehren('Gruppierung vorbereiten', { eingabe: {}, knoten: grundKnoten() })[0] } })[0];
+      ausfuehren('Probleme bilden', { eingabe: antwortGemini, knoten: { ...grundKnoten(), 'Gruppierung vorbereiten': ausfuehren('Gruppierung vorbereiten', { eingabe: {}, knoten: grundKnoten() })[0] } })[0];
 
     it('bereitet die Anfrage mit allen Beschwerden im Bereich vor', () => {
       const g = ausfuehren('Gruppierung vorbereiten', { eingabe: {}, knoten: grundKnoten() })[0];
@@ -265,7 +265,7 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
       expect(g.anfrage.generationConfig.responseFormat.text.schema.properties.gruppen).toBeDefined();
     });
 
-    it('bildet Bündel aus den Gruppen der KI, zählt Unfälle aus den NHTSA-Feldern und hebt die Ausgeschlossenen auf', () => {
+    it('bildet Probleme aus den Gruppen der KI, zählt Unfälle aus den NHTSA-Feldern und hebt die Ausgeschlossenen auf', () => {
       const b = buendeln(gruppierung([{ label: 'Anzeige fällt aus', odiNummern: alle() }]));
       expect(b.ok).toBe(true);
       expect(b.buendel).toHaveLength(1);
@@ -285,10 +285,10 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
       expect(doppelt.meldung.fehler.schritt).toBe('buendelung');
     });
 
-    it('ohne Beschwerde im Bereich gibt es keine Bündel, keine Aufbereitung und keine Freigabe', () => {
+    it('ohne Beschwerde im Bereich gibt es keine Probleme, keine Aufbereitung und keine Freigabe', () => {
       const alleAusserhalb = auswerten(pakete.map((p) => antwort(p, (e) => ({ ...e, bedienproblem: false, kategorie: AUSSERHALB }))));
       const e = vollstaendig(alleAusserhalb);
-      const b = ausfuehren('Bündeln', { eingabe: {}, knoten: { 'Beschwerden bereit': bereit, 'Einordnung vollständig': e, 'Eingabe prüfen': eingabeOk() } })[0];
+      const b = ausfuehren('Probleme bilden', { eingabe: {}, knoten: { 'Beschwerden bereit': bereit, 'Einordnung vollständig': e, 'Eingabe prüfen': eingabeOk() } })[0];
       expect(b).toMatchObject({ ok: true, hatBuendel: false });
       expect(b.ausgeschlossen).toHaveLength(23);
       expect(b.meldung.ereignisse.map((x: Json) => x.status)).toEqual(['fertig', 'uebersprungen', 'uebersprungen']);
@@ -297,14 +297,14 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
     describe('Aufbereitung', () => {
       const buendelErgebnis = () => buendeln(gruppierung([{ label: 'Anzeige fällt aus', odiNummern: alle().slice(0, 12) }, { label: 'Warnung fehlt', odiNummern: alle().slice(12) }]));
       const rueck = { rueckrufe: [{ kampagne: '22V111000', komponente: 'LIGHTS', zusammenfassung: 'Rücklicht fällt aus.', url: 'u', datum: '', folge: '', betroffeneFahrzeuge: null }] };
-      const knotenAufb = () => ({ Bündeln: buendelErgebnis(), 'Rückrufe auswerten': rueck, 'Beschwerden bereit': bereit });
+      const knotenAufb = () => ({ 'Probleme bilden': buendelErgebnis(), 'Rückrufe auswerten': rueck, 'Beschwerden bereit': bereit });
       const geminiAntwort = (buendel: Json[]) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ buendel }) }] } }] });
       const gut = (nr: number, extra: Json = {}) => ({ nr, saetze: [{ text: 'Das Display fällt aus.', quellen: [1, 2] }, { text: 'Es bleibt dunkel.', quellen: [3] }, { text: 'Neustart hilft nicht.', quellen: [1] }], rueckrufe: [], ...extra });
 
-      it('bildet je vier Bündel einen Block mit Fortschrittsmeldung und bietet die Rückrufe an', () => {
+      it('bildet je vier Probleme einen Block mit Fortschrittsmeldung und bietet die Rückrufe an', () => {
         const bloecke = ausfuehren('Aufbereitung vorbereiten', { eingabe: {}, knoten: knotenAufb() });
         expect(bloecke).toHaveLength(1);
-        expect(bloecke[0].meldung.verlauf[0].text).toBe('Gemini fasst Bündel zusammen: Block 1 von 1 (2 Bündel).');
+        expect(bloecke[0].meldung.verlauf[0].text).toBe('Gemini fasst Probleme zusammen: Block 1 von 1 (2 Probleme).');
         const text = bloecke[0].anfrage.contents[0].parts[0].text as string;
         expect(text).toContain('RÜCKRUFE DES FAHRZEUGS:\n- Nr. 1 | LIGHTS | Rücklicht fällt aus.');
         expect(text).toContain('[1] Text 0');
@@ -325,13 +325,13 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
         expect(a.meldung.verlauf.map((z: Json) => z.text).join(' ')).toContain('1 Rückruf-Vorschläge verworfen');
       });
 
-      it('eine unbrauchbare Antwort bricht den Lauf nicht ab: Das Bündel bleibt ohne Zusammenfassung', () => {
+      it('eine unbrauchbare Antwort bricht den Lauf nicht ab: Das Problem bleibt ohne Zusammenfassung', () => {
         const vor = ausfuehren('Aufbereitung vorbereiten', { eingabe: {}, knoten: knotenAufb() });
         const kaputt = ausfuehren('Aufbereitung auswerten', { alle: [geminiAntwort([gut(1, { saetze: [{ text: 'x', quellen: [99] }] }), gut(2)])], knoten: { ...knotenAufb(), 'Aufbereitung vorbereiten': vor } })[0];
         expect(kaputt.ok).toBe(true);
         expect(kaputt.buendel[0].zusammenfassung).toBeNull();
         expect(kaputt.buendel[1].zusammenfassung).not.toBeNull();
-        expect(kaputt.meldung.verlauf.map((z: Json) => z.text).join(' ')).toContain('1 Bündel ohne Zusammenfassung');
+        expect(kaputt.meldung.verlauf.map((z: Json) => z.text).join(' ')).toContain('1 Probleme ohne Zusammenfassung');
         const ausfall = ausfuehren('Aufbereitung auswerten', { alle: [{ error: { message: 'überlastet' } }], knoten: { ...knotenAufb(), 'Aufbereitung vorbereiten': vor } })[0];
         expect(ausfall.ok).toBe(true);
         expect(ausfall.buendel.every((b: Json) => b.zusammenfassung === null)).toBe(true);
@@ -342,7 +342,7 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
         const aufb = ausfuehren('Aufbereitung auswerten', { alle: [geminiAntwort([gut(1), gut(2)])], knoten: { ...knotenAufb(), 'Aufbereitung vorbereiten': vor } })[0];
         const knotenMap = { ...knotenAufb(), 'Eingabe prüfen': eingabeOk(), 'Beschwerden bereit': bereit, 'Einordnung vollständig': ein(), 'Aufbereitung auswerten': aufb };
         const ids = aufb.buendel.map((b: Json) => b.id);
-        const ausg = knotenMap.Bündeln.ausgeschlossen[0].odiNumber;
+        const ausg = knotenMap['Probleme bilden'].ausgeschlossen[0].odiNumber;
         const ausfuehrenBericht = (body: Json) => ausfuehren('Bericht erstellen', { eingabe: { body }, knoten: knotenMap, env: { PROTOKOLL_ORDNER: 'C:/p' } })[0];
 
         const ohne = ausfuehrenBericht({ entscheidungen: [] });
@@ -364,8 +364,8 @@ describe('Einordnung, Nachfrage, Gruppierung, Bündel und Bericht', () => {
         expect(mit.protokollPfad).toBe('C:/p/protokoll-lauf-abc12345.json');
         expect(mit.berichtPfad).toBe('C:/p/bericht-lauf-abc12345.html');
         const html = Buffer.from(mit.berichtBase64, 'base64').toString('utf-8');
-        expect(html).toContain('vom Menschen geändert');
-        expect(html).toContain('vom Menschen zugeordnet');
+        expect(html).toContain('vom Nutzer geändert');
+        expect(html).toContain('vom Nutzer zugeordnet');
         expect(html).toContain('Das Display fällt aus.');
         expect(html).not.toContain('Kategorie');
         expect(mit.meldung.ereignisse.map((x: Json) => x.schritt)).toEqual(['freigabe', 'bericht']);

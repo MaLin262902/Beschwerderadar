@@ -249,7 +249,7 @@ describe('Teilweise Einordnung und Gruppierung', () => {
     expect(pruefeGruppen(ein, { gruppen: [{ label: ' ', odiNummern: [1, 2, 3] }] }).ok).toBe(false);
   });
 
-  it('bildet Bündel aus Gruppen und teilt eine Gruppe mit gemischten Problemfeldern nach Problemfeld', () => {
+  it('bildet Probleme aus Gruppen und teilt eine Gruppe mit gemischten Problemfeldern nach Problemfeld', () => {
     const beschwerden = [beschwerde(1, { unfall: true }), beschwerde(2), beschwerde(3)];
     const gut = bildeBuendel(beschwerden, ein, [{ label: 'Warnung bei Ausfall unklar', odiNummern: [1, 2] }, { label: 'Kamera ohne Bild', odiNummern: [3] }]);
     expect(gut.map((b) => [b.label, b.anzahl, b.mitUnfall])).toEqual([['Warnung bei Ausfall unklar', 2, 1], ['Kamera ohne Bild', 1, 0]]);
@@ -258,7 +258,7 @@ describe('Teilweise Einordnung und Gruppierung', () => {
   });
 });
 
-describe('Bündel', () => {
+describe('Probleme', () => {
   const beschwerden = [
     beschwerde(1, { unfall: true }), beschwerde(2), beschwerde(3, { verletzte: 1 }), beschwerde(4), beschwerde(5), beschwerde(6),
   ];
@@ -268,7 +268,7 @@ describe('Bündel', () => {
     einordnung(3, 'Touchscreen reagiert nicht', F[2]),
     einordnung(4, 'Kamera ohne Bild', F[0]),
     einordnung(5, 'Türschloss defekt', '', false),
-    einordnung(6, 'Touchscreen reagiert nicht', F[5]), // gleiches Label, anderes Problemfeld: eigenes Bündel mit (1) und (2)
+    einordnung(6, 'Touchscreen reagiert nicht', F[5]), // gleiches Label, anderes Problemfeld: eigenes Problem mit (1) und (2)
   ];
 
   it('fasst nach Problemfeld und Label zusammen, nummeriert doppelte Namen und zählt Unfälle aus den NHTSA-Feldern', () => {
@@ -283,7 +283,7 @@ describe('Bündel', () => {
     expect(labelSchluessel('Touchscreen reagiert nicht.')).toBe(labelSchluessel('touchscreen  reagiert NICHT'));
   });
 
-  it('Beschwerden außerhalb des Bereichs kommen in kein Bündel, bleiben aber als Ausgeschlossene sichtbar', () => {
+  it('Beschwerden außerhalb des Bereichs kommen in kein Problem, bleiben aber als Ausgeschlossene sichtbar', () => {
     expect(bildeBuendel(beschwerden, einordnungen).flatMap((b) => b.beschwerden.map((x) => x.odiNumber))).not.toContain(5);
     const a = bildeAusgeschlossene(beschwerden, einordnungen);
     expect(a.map((x) => x.odiNumber)).toEqual([5]);
@@ -292,7 +292,7 @@ describe('Bündel', () => {
 
   const buendel = bildeBuendel(beschwerden, einordnungen);
 
-  it('verlangt eine eindeutige Entscheidung je Bündel und prüft Problemfelder', () => {
+  it('verlangt eine eindeutige Entscheidung je Problem und prüft Problemfelder', () => {
     expect(pruefeEntscheidungen(buendel, [{ buendelId: 'buendel-1', entscheidung: 'bestaetigt' }], F).ok).toBe(false);
     const alle = buendel.map((b) => ({ buendelId: b.id, entscheidung: 'bestaetigt' }));
     expect(pruefeEntscheidungen(buendel, alle, F).ok).toBe(true);
@@ -307,7 +307,7 @@ describe('Bündel', () => {
     expect(pruefeEntscheidungen(mitVorschlag, [{ buendelId: 'buendel-1', entscheidung: 'bestaetigt', kategorie: 'Hupe' }], F).ok).toBe(true);
   });
 
-  it('protokolliert Korrekturen und nimmt nur bestätigte Bündel in den Bericht', () => {
+  it('protokolliert Korrekturen und nimmt nur bestätigte Probleme in den Bericht', () => {
     const p = pruefeEntscheidungen(buendel, [
       { buendelId: 'buendel-1', entscheidung: 'bestaetigt', kategorie: F[4] },
       { buendelId: 'buendel-2', entscheidung: 'verworfen', kategorie: F[1] },
@@ -316,7 +316,7 @@ describe('Bündel', () => {
     if (!p.ok) throw new Error(p.fehler);
     const e = entscheide(buendel, p.entscheidungen, '2026-11-10T10:00:00.000Z');
     expect(e[0]).toMatchObject({ kategorie: F[4], urspruenglicheKategorie: F[2], kategorieGeaendert: true });
-    // Ein verworfenes Bündel behält das Problemfeld der KI: Eine Änderung gilt nur für bestätigte.
+    // Ein verworfenes Problem behält das Problemfeld der KI: Eine Änderung gilt nur für bestätigte.
     expect(e[1]).toMatchObject({ entscheidung: 'verworfen', kategorieGeaendert: false });
     const protokoll = erstelleProtokoll({
       runId: 'lauf-test', modell: 'm', fahrzeug: { make: 'Ford', model: 'Mustang Mach-E', modelYear: 2022 },
@@ -327,7 +327,7 @@ describe('Bündel', () => {
     expect(protokoll.bericht).toContain('Zwischengespeicherte Daten vom');
     expect(protokoll.bericht).toContain('Touchscreen reagiert nicht');
     expect(protokoll.bericht).not.toContain('Kamera ohne Bild'); // verworfen
-    expect(protokoll.bericht).toContain('vom Menschen geändert');
+    expect(protokoll.bericht).toContain('vom Nutzer geändert');
     expect(protokoll.bericht).toContain('Cockpit- und HMI-Design');
     expect(protokoll.bericht).toContain('Problemfeld');
     expect(protokoll.bericht).not.toContain('Kategorie');
@@ -347,7 +347,7 @@ describe('Zuordnung ausgeschlossener Beschwerden', () => {
   const ausgeschlossen = bildeAusgeschlossene(beschwerden, einordnungen);
   const entscheidungen = [{ buendelId: 'buendel-1', entscheidung: 'bestaetigt' as const }];
 
-  it('prüft Ziele: nur bekannte Beschwerden, nur bestätigte Bündel, neues Bündel mit Namen und gültigem Problemfeld', () => {
+  it('prüft Ziele: nur bekannte Beschwerden, nur bestätigte Probleme, neues Problem mit Namen und gültigem Problemfeld', () => {
     const ok = pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [
       { odiNumber: 2, ziel: { buendelId: 'buendel-1' } },
       { odiNumber: 3, ziel: { neu: { label: 'Rückspiegel-Steuerung', kategorie: F[2] } } },
@@ -358,11 +358,11 @@ describe('Zuordnung ausgeschlossener Beschwerden', () => {
     expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { buendelId: 'buendel-9' } }]).ok).toBe(false);
     expect(pruefeZuordnungen(buendel, ausgeschlossen, [{ buendelId: 'buendel-1', entscheidung: 'verworfen' }], F, [{ odiNumber: 2, ziel: { buendelId: 'buendel-1' } }]).ok).toBe(false);
     expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { neu: { label: 'x', kategorie: F[2] } } }]).ok).toBe(false);
-    expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { neu: { label: 'Neues Bündel', kategorie: 'Erfunden' } } }]).ok).toBe(false);
+    expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { neu: { label: 'Neues Problem', kategorie: 'Erfunden' } } }]).ok).toBe(false);
     expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { buendelId: 'buendel-1' } }, { odiNumber: 2, ziel: { buendelId: 'buendel-1' } }]).ok).toBe(false);
   });
 
-  it('zugeordnete Beschwerden zählen im Bündel und im Bericht, neue Bündel gelten als vom Menschen bestätigt', () => {
+  it('zugeordnete Beschwerden zählen im Problem und im Bericht, neue Probleme gelten als vom Nutzer bestätigt', () => {
     const zuordnungen = [
       { odiNumber: 2, ziel: { buendelId: 'buendel-1' } },
       { odiNumber: 3, ziel: { neu: { label: 'Rückspiegel-Steuerung', kategorie: F[2] } } },
@@ -376,8 +376,8 @@ describe('Zuordnung ausgeschlossener Beschwerden', () => {
       einstellungen: { anzahl: 50, problemfelder: F }, einordnungen, buendel: r.buendel, ausgeschlossen: r.ausgeschlossen, zuordnungen: zuordnungen as never, rueckrufe: [], jetzt: '2026-11-10T10:00:00.000Z',
     });
     expect(protokoll.zusammenfassung).toMatchObject({ zugeordnet: 2, bestaetigt: 2, buendel: 1 });
-    expect(protokoll.bericht).toContain('vom Menschen zugeordnet');
-    expect(protokoll.bericht).toContain('vom Menschen angelegt');
+    expect(protokoll.bericht).toContain('vom Nutzer zugeordnet');
+    expect(protokoll.bericht).toContain('vom Nutzer angelegt');
   });
 });
 
@@ -395,7 +395,7 @@ describe('Aufbereitung: Zusammenfassung mit Quellen und Rückrufe', () => {
   });
 
   it.each([
-    ['Quelle außerhalb des Bündels', gute({ saetze: [satz('a', [9]), satz('b', [1]), satz('c', [2])] })],
+    ['Quelle außerhalb des Problems', gute({ saetze: [satz('a', [9]), satz('b', [1]), satz('c', [2])] })],
     ['Satz ohne Quelle', gute({ saetze: [satz('a', []), satz('b', [1]), satz('c', [2])] })],
     ['zu wenige Sätze', gute({ saetze: [satz('a', [1])] })],
     ['zu viele Sätze', gute({ saetze: [1, 2, 3, 1, 2].map((q) => satz('a', [q])) })],
@@ -407,7 +407,7 @@ describe('Aufbereitung: Zusammenfassung mit Quellen und Rückrufe', () => {
     expect(r.fehler).not.toBeNull();
   });
 
-  it('meldet fehlende Bündel getrennt und verlangt bei kleinen Bündeln weniger Sätze', () => {
+  it('meldet fehlende Probleme getrennt und verlangt bei kleinen Problemen weniger Sätze', () => {
     expect(pruefeAufbereitungTeil(buendel, rueck, { buendel: [] }).fehlend).toEqual([buendel[0].id]);
     const klein = bildeBuendel([beschwerde(1)], [einordnung(1, 'x', F[0])]);
     expect(pruefeAufbereitungTeil(klein, rueck, { buendel: [gute({ saetze: [satz('Nur eine Beschwerde.', [1])] })] }).ergebnisse).toHaveLength(1);
@@ -419,7 +419,7 @@ describe('Aufbereitung: Zusammenfassung mit Quellen und Rückrufe', () => {
     expect(r.verworfeneVorschlaege).toBe(3);
   });
 
-  it('begrenzt sehr große Bündel auf die neuesten Beschwerden, auf die sich auch die Quellen beziehen', () => {
+  it('begrenzt sehr große Probleme auf die neuesten Beschwerden, auf die sich auch die Quellen beziehen', () => {
     const viele = bildeBuendel(Array.from({ length: 100 }, (_, i) => beschwerde(i + 1)), Array.from({ length: 100 }, (_, i) => einordnung(i + 1, 'Display schwarz', F[0])));
     expect(viele[0].beschwerden).toHaveLength(100);
     expect(aufbereitungsSicht(viele[0]).beschwerden).toHaveLength(60);

@@ -20,47 +20,74 @@ interface Props {
   felder: string[];
   /** Offizielle Rückrufe des Fahrzeugs, um Vorschläge der KI mit Text und Link zu zeigen */
   rueckrufe: Rueckruf[];
-  /** Beschwerden, die der Mensch hier von Hand zugeordnet hat (noch nicht abgeschickt) */
+  /** Beschwerden, die der Nutzer hier von Hand zugeordnet hat (noch nicht abgeschickt) */
   zugeordnet: Ausgeschlossen[];
   /** Zweiter Klick auf dieselbe Entscheidung nimmt sie zurück (wert ist dann undefined). */
   onEntscheiden: (wert: Entscheidungswert | undefined) => void;
   onKategorie: (kategorie: string) => void;
+  /** Hierher wurde gesprungen, weil die Entscheidung noch fehlt. */
+  hervor: boolean;
 }
 
 function RueckrufHinweis({ buendel, rueckrufe }: { buendel: Buendel; rueckrufe: Rueckruf[] }) {
   const vorschlaege = buendel.rueckrufe ?? [];
+  const [offen, setOffen] = useState<string | null>(null);
+  const block = useRef<HTMLDivElement>(null);
+
+  // Ein Klick daneben oder die Escape-Taste schließt. Erst beim „click“, damit sich kein Knopf unter dem Mauszeiger verschiebt.
+  useEffect(() => {
+    if (!offen) return;
+    const klick = (e: MouseEvent) => {
+      if (!block.current?.contains(e.target as Node)) setOffen(null);
+    };
+    const taste = (e: KeyboardEvent) => e.key === 'Escape' && setOffen(null);
+    document.addEventListener('click', klick);
+    document.addEventListener('keydown', taste);
+    return () => {
+      document.removeEventListener('click', klick);
+      document.removeEventListener('keydown', taste);
+    };
+  }, [offen]);
+
   if (vorschlaege.length === 0) return null;
+  const v = vorschlaege.find((x) => x.kampagne === offen);
+  const r = rueckrufe.find((x) => x.kampagne === offen);
   return (
-    <div className={zusatz.rueckrufLeiste}>
-      {vorschlaege.map((v) => {
-        const r = rueckrufe.find((x) => x.kampagne === v.kampagne);
-        return (
-          <span key={v.kampagne} className={zusatz.tipp}>
-            <a className={zusatz.rueckrufSymbol} href={r?.url ?? `https://www.nhtsa.gov/recalls?nhtsaId=${v.kampagne.slice(0, 6)}`} target="_blank" rel="noopener noreferrer" aria-label={`Möglicher Rückruf ${v.kampagne}, öffnet das offizielle Rückrufportal der NHTSA`}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 12a9 9 0 1 0 3-6.7" />
-                <path d="M3 4v5h5" />
-                <path d="M12 8v5" />
-                <path d="M12 16.5v.01" />
-              </svg>
-              Möglicher Rückruf {v.kampagne.slice(0, 6)}
-            </a>
-            <span className={zusatz.tippText} role="tooltip">
-              <strong>Vorschlag der KI, nicht geprüft</strong>
-              <span>
-                {r ? `${r.komponente}: ${kurz(r.zusammenfassung, 240)}` : `Kampagne ${v.kampagne}`}
-              </span>
-              <span>Warum: {v.grund}</span>
-              <span className={zusatz.leise}>Klick öffnet das offizielle Rückrufportal der NHTSA.</span>
-            </span>
-          </span>
-        );
-      })}
+    <div ref={block} className={zusatz.rueckrufBlock}>
+      <div className={zusatz.rueckrufLeiste}>
+        {vorschlaege.map((x) => (
+          <button
+            key={x.kampagne}
+            type="button"
+            className={zusatz.rueckrufSymbol}
+            aria-expanded={offen === x.kampagne}
+            onClick={() => setOffen(offen === x.kampagne ? null : x.kampagne)}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7" />
+              <path d="M3 4v5h5" />
+              <path d="M12 8v5" />
+              <path d="M12 16.5v.01" />
+            </svg>
+            Möglicher Rückruf {x.kampagne.slice(0, 6)}
+          </button>
+        ))}
+      </div>
+      {v && (
+        <div className={zusatz.rueckrufPanel}>
+          <strong>Vorschlag der KI, nicht geprüft</strong>
+          <span>{r ? `${r.komponente}: ${kurz(r.zusammenfassung, 240)}` : `Kampagne ${v.kampagne}`}</span>
+          <span>Warum: {v.grund}</span>
+          <a href={r?.url ?? `https://www.nhtsa.gov/recalls?nhtsaId=${v.kampagne.slice(0, 6)}`} target="_blank" rel="noopener noreferrer">
+            Im offiziellen Rückrufportal der NHTSA öffnen
+          </a>
+        </div>
+      )}
     </div>
   );
 }
 
-export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, rueckrufe, zugeordnet, onEntscheiden, onKategorie }: Props) {
+export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, rueckrufe, zugeordnet, onEntscheiden, onKategorie, hervor }: Props) {
   const kategorie = stand.kategorie ?? b.kategorie;
   const geaendert = kategorie !== b.kategorie;
   const kennung = `b-${b.id}`;
@@ -81,7 +108,7 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
   const nutzeZusammenfassung = b.zusammenfassung && b.zusammenfassung.length > 0;
 
   return (
-    <article className={styles.buendel} data-entscheidung={stand.entscheidung} data-unfall={b.mitUnfall > 0 ? 'ja' : 'nein'} aria-labelledby={kennung}>
+    <article id={`problem-${b.id}`} tabIndex={-1} className={styles.buendel} data-hervor={hervor ? 'ja' : undefined} data-entscheidung={stand.entscheidung} data-unfall={b.mitUnfall > 0 ? 'ja' : 'nein'} aria-labelledby={kennung}>
       <header className={styles.buendelKopf}>
         <span className={styles.nummer} aria-hidden="true">{nummer}</span>
         <h3 id={kennung} className={styles.buendelTitel}>{b.label}</h3>
@@ -139,7 +166,7 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
       ) : (
         <>
           <p className={zusatz.leise}>
-            Für dieses Bündel liegt keine Zusammenfassung vor{b.manuell ? ' (von Hand angelegt)' : ' (die KI-Antwort fehlte oder war nicht prüfbar)'}. Die Kurzfassungen der Beschwerden:
+            Für dieses Problem liegt keine Zusammenfassung vor{b.manuell ? ' (von Hand angelegt)' : ' (die KI-Antwort fehlte oder war nicht prüfbar)'}. Die Kurzfassungen der Beschwerden:
           </p>
           <ul className={styles.kurz}>
             {b.beschwerden.slice(0, 3).map((x) => (
@@ -191,7 +218,7 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, ruec
                     {[x.unfall ? 'Unfall' : '', x.verletzte > 0 ? `${x.verletzte} Verletzte` : '', x.tote > 0 ? `${x.tote} Tote` : ''].filter(Boolean).join(', ')}
                   </span>
                 )}
-                {b.manuellHinzu?.includes(x.odiNumber) && <span className={zusatz.markeKi}>vom Menschen zugeordnet</span>}
+                {b.manuellHinzu?.includes(x.odiNumber) && <span className={zusatz.markeKi}>vom Nutzer zugeordnet</span>}
               </p>
               <p className={styles.originalText} lang="en">{x.original}</p>
               <p className={styles.leise}>KI-Begründung: {x.begruendung}</p>

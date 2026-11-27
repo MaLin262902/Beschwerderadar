@@ -16,19 +16,21 @@ interface Props {
   buendel: Buendel[];
   entscheidungen: Record<string, Entscheidungswert | undefined>;
   neueBuendel: NeuesBuendel[];
-  /** Zuordnung je Beschwerde: Bündel-ID oder „neu:Schlüssel“ */
+  /** Zuordnung je Beschwerde: Problem-ID oder „neu:Schlüssel“ */
   zuordnung: Record<number, string>;
   felder: string[];
   gesperrt: boolean;
   onZuordnen: (odi: number, ziel: string | null) => void;
   onNeuesBuendel: (odi: number, label: string, kategorie: string) => void;
+  offen: boolean;
+  onOffen: (offen: boolean) => void;
 }
 
 /**
- * Beschwerden, die die KI nicht zum Bereich Cockpit und HMI zählt. Der Mensch sieht sie und kann sie einem bestehenden
- * Bündel oder einem neuen Bündel zuordnen. Zugeordnete Beschwerden zählen im Bericht mit.
+ * Beschwerden, die die KI nicht zum Bereich Cockpit und HMI zählt. Der Nutzer sieht sie und kann sie einem bestehenden
+ * Problem oder einem neuen Problem zuordnen. Zugeordnete Beschwerden zählen im Bericht mit.
  */
-export function AusgeschlosseneKarte({ ausgeschlossen, buendel, entscheidungen, neueBuendel, zuordnung, felder, gesperrt, onZuordnen, onNeuesBuendel }: Props) {
+export function AusgeschlosseneKarte({ ausgeschlossen, buendel, entscheidungen, neueBuendel, zuordnung, felder, gesperrt, onZuordnen, onNeuesBuendel, offen, onOffen }: Props) {
   const [neuFuer, setNeuFuer] = useState<number | null>(null);
   const [label, setLabel] = useState('');
   const [kategorie, setKategorie] = useState(felder[0] ?? '');
@@ -37,9 +39,13 @@ export function AusgeschlosseneKarte({ ausgeschlossen, buendel, entscheidungen, 
 
   return (
     <section id="ausserhalb" className={styles.karte} aria-labelledby="ausserhalb-titel">
-      <h2 id="ausserhalb-titel">Außerhalb unseres Bereichs ({ausgeschlossen.length})</h2>
+      <details className={styles.klappe} open={offen} onToggle={(e) => onOffen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>
+        <h2 id="ausserhalb-titel">Außerhalb unseres Bereichs ({ausgeschlossen.length})</h2>
+      </summary>
+      <div className={styles.klappeInhalt}>
       <p className={styles.leise}>
-        Diese Beschwerden hat die KI nicht zu Cockpit und HMI gezählt (zum Beispiel Türen oder Reifen). Prüfen Sie die Einschätzung. Was doch dazugehört, ordnen Sie einem Bündel zu oder legen ein neues an.
+        Diese Beschwerden hat die KI nicht zu Cockpit und HMI gezählt (zum Beispiel Türen oder Reifen). Prüfen Sie die Einschätzung. Was doch dazugehört, ordnen Sie einem Problem zu oder legen ein neues an.
         Zugeordnete Beschwerden zählen im Bericht mit.{zugeordnet > 0 ? ` Bisher zugeordnet: ${zugeordnet}.` : ''}
       </p>
       <ul className={styles.ausListe}>
@@ -47,7 +53,7 @@ export function AusgeschlosseneKarte({ ausgeschlossen, buendel, entscheidungen, 
           const ziel = zuordnung[a.odiNumber] ?? '';
           const verworfenesZiel = !ziel.startsWith('neu:') && ziel !== '' && entscheidungen[ziel] === 'verworfen';
           return (
-            <li key={a.odiNumber} data-zugeordnet={ziel ? 'ja' : undefined}>
+            <li key={a.odiNumber} id={`aus-${a.odiNumber}`} data-zugeordnet={ziel ? 'ja' : undefined}>
               <p>
                 <strong>NHTSA {a.odiNumber}</strong> · {datum(a.eingegangen)} · {a.label}
               </p>
@@ -72,7 +78,7 @@ export function AusgeschlosseneKarte({ ausgeschlossen, buendel, entscheidungen, 
                   }}
                 >
                   <option value="">Nicht zuordnen (bleibt außerhalb)</option>
-                  <optgroup label="Bestehende Bündel">
+                  <optgroup label="Bestehende Probleme">
                     {buendel.map((b) => (
                       <option key={b.id} value={b.id} disabled={entscheidungen[b.id] === 'verworfen'}>
                         {b.label}
@@ -89,14 +95,14 @@ export function AusgeschlosseneKarte({ ausgeschlossen, buendel, entscheidungen, 
                       ))}
                     </optgroup>
                   )}
-                  <option value={NEU}>Neues Bündel anlegen …</option>
+                  <option value={NEU}>Neues Problem anlegen …</option>
                 </select>
               </label>
-              {verworfenesZiel && <p className={styles.fehlerText}>Das Bündel ist verworfen. Zuordnung ändern oder die Entscheidung zurücknehmen.</p>}
+              {verworfenesZiel && <p className={styles.fehlerText}>Das Problem ist verworfen. Zuordnung ändern oder die Entscheidung zurücknehmen.</p>}
               {neuFuer === a.odiNumber && (
                 <div className={styles.neuForm}>
                   <label className={styles.feld}>
-                    <span>Name des neuen Bündels</span>
+                    <span>Name des neuen Problems</span>
                     <input value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="z. B. Rückspiegel-Steuerung" />
                   </label>
                   <label className={styles.feld}>
@@ -131,6 +137,8 @@ export function AusgeschlosseneKarte({ ausgeschlossen, buendel, entscheidungen, 
           );
         })}
       </ul>
+      </div>
+      </details>
     </section>
   );
 }

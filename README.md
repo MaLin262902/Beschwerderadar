@@ -4,7 +4,7 @@
 
 Beleg 2 „Das Automatisierungsprojekt“, Modul Digitale Intelligenz (M.Sc. Human Factors). Szenario: Entwicklungsabteilung der fiktiven
 Firma Honberg Motors, die Cockpits entwirft (Cockpit- und HMI-Design). Fahrerbeschwerden werden heute von Hand gelesen und in Excel
-einsortiert. Das ist monoton und uneinheitlich, und Muster fallen spät auf. Das Werkzeug erledigt die Vorarbeit, **ein Mensch gibt die Ergebnisse frei**.
+einsortiert. Das ist monoton und uneinheitlich, und Muster fallen spät auf. Das Werkzeug erledigt die Vorarbeit, **ein Nutzer gibt die Ergebnisse frei**.
 
 Datenquelle sind echte, öffentliche Beschwerden der US-Behörde NHTSA (Complaints-API) und deren Rückrufe. Im Szenario stehen die Beschwerden
 stellvertretend für interne Kundentickets. Alles läuft lokal auf einem Rechner und kostet nichts (Gemini-Gratisstufe, Cloudflare-Tunnel).
@@ -14,10 +14,10 @@ flowchart LR
   D[Dashboard im Browser] -->|Abruf starten| S[Dashboard-Server]
   S -->|Webhook| N[n8n-Workflow]
   N -->|NHTSA-API| A[(Beschwerden und Rückrufe)]
-  N -->|Gemini-API| G[(Einordnung, Bündel, Zusammenfassung)]
+  N -->|Gemini-API| G[(Einordnung, Probleme, Zusammenfassung)]
   N -->|Meldung nach jedem Schritt| S
   S -->|Fortschritt, Systemfenster| D
-  D -->|Freigabe durch den Menschen| S
+  D -->|Freigabe durch den Nutzer| S
   S -->|Wait-Knoten wird fortgesetzt| N
   N --> B[Bericht und Protokoll]
 ```
@@ -32,25 +32,25 @@ flowchart LR
    Problemfeld, darf die KI ein neues **vorschlagen**; es ist im Dashboard als „neu von der KI vorgeschlagen“ gekennzeichnet und wird bei der
    Freigabe bestätigt. Jede Antwort wird gegen das Schema geprüft. Lässt Gemini eine Beschwerde aus, werden genau diese noch einmal abgefragt.
    **Alles andere Unklare (erfundenes Problemfeld, Widerspruch, Lücke auch nach der Nachfrage) bricht den Lauf mit klarer Meldung ab. Es wird nichts geraten.**
-3. **Bündelung:** Ein weiterer Gemini-Aufruf fasst ähnliche Beschwerden zu Gruppen mit gemeinsamem Label zusammen (nur innerhalb eines
-   Problemfelds; jede Beschwerde muss genau einmal vorkommen). Ein Bündel ist Problemfeld plus Label; gleiche Namen werden mit (1) und (2) unterschieden.
+3. **Gruppierung:** Ein weiterer Gemini-Aufruf fasst ähnliche Beschwerden zu Gruppen mit gemeinsamem Label zusammen (nur innerhalb eines
+   Problemfelds; jede Beschwerde muss genau einmal vorkommen). Ein Problem ist Problemfeld plus Label; gleiche Namen werden mit (1) und (2) unterschieden.
    Die Zahl der Beschwerden und die davon mit Unfall, Verletzten oder Toten kommen aus den NHTSA-Feldern, nicht von der KI.
-4. **Aufbereitung:** Gemini schreibt je Bündel eine Zusammenfassung aus drei bis vier Sätzen. **Jeder Satz nennt seine Quellen** (NHTSA-Nummern); der Code
-   prüft, dass sie zum Bündel gehören. Außerdem schlägt Gemini mögliche Rückrufe aus der abgerufenen Liste vor; Nummern, die dort nicht stehen,
+4. **Aufbereitung:** Gemini schreibt je Problem eine Zusammenfassung aus drei bis vier Sätzen. **Jeder Satz nennt seine Quellen** (NHTSA-Nummern); der Code
+   prüft, dass sie zum Problem gehören. Außerdem schlägt Gemini mögliche Rückrufe aus der abgerufenen Liste vor; Nummern, die dort nicht stehen,
    werden verworfen. Im Dashboard steht hinter jedem Satz ein kleines Quellen-Symbol: Darüberfahren nennt die NHTSA-Nummern, ein Klick markiert alle diese Beschwerden in den Originaltexten. Das Gleiche macht ein Klick auf „mit Unfall oder Verletzten“ für die betroffenen Beschwerden. Das Rückruf-Symbol ist ein Vorschlag der KI und
-   verlinkt zum offiziellen Rückrufportal der NHTSA. Eine unbrauchbare Antwort bricht den Lauf nicht ab: Das Bündel bleibt dann ohne Zusammenfassung.
-5. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt der Mensch jedes Bündel (zweiter Klick nimmt es zurück), ändert das Problemfeld oder
-   verwirft es. Beschwerden **außerhalb unseres Bereichs** stehen unten in einer eigenen Karte; was doch dazugehört, lässt sich einem Bündel zuordnen
-   oder in einem neuen Bündel sammeln und zählt dann im Bericht mit.
-6. **Bericht:** Nur freigegebene Bündel kommen in den Bericht (HTML-Dokument, im Dashboard angezeigt, druck- und als PDF speicherbar). Das Protokoll enthält
-   alle Bündel, die Einordnung jeder Beschwerde, die Zuordnungen und die Korrekturen des Menschen.
+   verlinkt zum offiziellen Rückrufportal der NHTSA. Eine unbrauchbare Antwort bricht den Lauf nicht ab: Das Problem bleibt dann ohne Zusammenfassung.
+5. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt der Nutzer jedes Problem (zweiter Klick nimmt es zurück), ändert das Problemfeld oder
+   verwirft es. Beschwerden **außerhalb unseres Bereichs** stehen unten in einer eigenen Karte; was doch dazugehört, lässt sich einem Problem zuordnen
+   oder in einem neuen Problem sammeln und zählt dann im Bericht mit.
+6. **Bericht:** Nur freigegebene Probleme kommen in den Bericht (HTML-Dokument, im Dashboard angezeigt, druck- und als PDF speicherbar). Das Protokoll enthält
+   alle Probleme, die Einordnung jeder Beschwerde, die Zuordnungen und die Korrekturen des Nutzers.
 
 Standard-Problemfelder (unter „Einstellungen“ änderbar): Anzeige fällt aus oder ist unlesbar; Warnung oder Meldung unklar oder fehlt; Bedienung reagiert nicht
 (Touch, Tasten, Hebel); Assistenzsystem: Anzeige oder Verhalten unklar; Sprachsteuerung und Infotainment; Sonstiges Cockpit-Problem.
 
 **Zuständigkeit:** Im Bereich ist alles, was im Cockpit sichtbar, hörbar oder bedienbar ist (Armaturenbrett, Displays, Warnungen, Tasten, Lenkstockhebel,
 Sprachsteuerung, Assistenzsysteme in Anzeige und Fahrverhalten, technische Themen, die Anzeige oder Assistenz stören). Außerhalb liegen zum Beispiel Türen,
-Reifen und Karosserie. Die Entscheidung trifft die KI nach diesen Regeln, der Mensch kann sie unten korrigieren.
+Reifen und Karosserie. Die Entscheidung trifft die KI nach diesen Regeln, der Nutzer kann sie unten korrigieren.
 
 ## Voraussetzungen und Installation
 
@@ -98,10 +98,18 @@ npm run dev
 <http://localhost:5173> öffnen. Oben rechts muss **„System bereit“** stehen; beim Darüberfahren zeigt es n8n, Workflow, Gemini-Schlüssel und NHTSA.
 Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, HUD, OTA …).
 
+## Bedienung
+
+- Nach dem Durchlauf schrumpft die obere Leiste auf eine Zeile. **„Neue Auswertung“** im Kopf führt zurück zum Anfang.
+- Die gefundenen Probleme liegen in einer eingeklappten Leiste. Sie pulsiert, sobald geprüft werden kann; ein Klick klappt alle aus.
+- Rückruf-Vorschläge öffnen per Klick. Rückrufe und „Außerhalb unseres Bereichs“ sind am Ende eingeklappt.
+- **„Freigabe abschließen“** springt zum nächsten offenen Problem, bis alle entschieden sind.
+- **Fachbegriffe** zeigt nur Begriffe, die in der aktuellen Auswertung vorkommen.
+
 ## Einstellungen im Dashboard
 
-- **Zeitraum:** alle verfügbaren Beschwerden, die letzten 3, 6, 12 oder 24 Monate oder ein eigener Zeitraum. Die Einstellungen zeigen, wie viele Beschwerden die NHTSA zum gewählten Fahrzeug insgesamt führt und wie viele in jedem Zeitraum.
-- **Menge:** feste Stufen (25 bis 1000) oder eine eigene Zahl von 10 bis 1000. Ab 100 Beschwerden fragt das Dashboard vor dem Start nach und nennt die geschätzten Gemini-Aufrufe und die Dauer.
+- **Entweder nach Anzahl oder nach Zeitraum:** „Anzahl“ nimmt die neuesten N Beschwerden (feste Stufen 25 bis 1000 oder eigene Zahl ab 10). „Zeitraum“ nimmt alle Beschwerden
+  aus der Zeit (alle, 3, 6, 12, 24 Monate oder eigener Zeitraum), höchstens 1000. Die nicht gewählte Seite ist ausgegraut. Ab 100 Beschwerden fragt das Dashboard vor dem Start nach.
 - **Problemfelder:** bis zu zehn, frei benennbar. Die Einstellungen bleiben im Browser der jeweiligen Person gespeichert.
 - **Fahrzeug:** nur die feste Auswahl (die sechs Fahrzeuge der Liste in `src/gemeinsam/radar.ts`).
 - **Erneut versuchen:** erscheint bei einem fehlgeschlagenen Lauf und startet ihn mit denselben Einstellungen.
@@ -137,8 +145,8 @@ npm run tunnel
 1. Fahrzeug wählen (Voreinstellung Tesla Model 3 2023) und **„Neue Beschwerden abrufen“** klicken.
 2. Die sechs Schritte laufen live durch, im **Systemfenster** steht, was gerade passiert (Anfragen und Antworten von Gemini unter „Details“).
    Parallel ist im n8n-Editor der Workflow zu sehen (unter *Executions* der Lauf).
-3. Die **Bündelliste** ansehen: Zusammenfassung mit Quellen beim Darüberfahren, Rückruf-Hinweis, aufklappbare Originaltexte.
-4. Bündel bestätigen oder verwerfen, bei einem das Problemfeld ändern, unten eine Beschwerde „außerhalb unseres Bereichs“ zuordnen, dann **„Freigabe abschließen“**.
+3. Die **Problemliste** ansehen: Zusammenfassung mit Quellen beim Darüberfahren, Rückruf-Hinweis, aufklappbare Originaltexte.
+4. Probleme bestätigen oder verwerfen, bei einem das Problemfeld ändern, unten eine Beschwerde „außerhalb unseres Bereichs“ zuordnen, dann **„Freigabe abschließen“**.
 5. **Bericht und Protokoll** ansehen. Die Dateien liegen in `protokolle/`.
 
 ## Messmodus für die Kosten-Nutzen-Rechnung
@@ -170,16 +178,16 @@ Beschwerden, die beide Seiten beurteilt haben. Kappa ist „nicht definiert“, 
 | NHTSA nicht erreichbar | Zwischengespeicherte Daten vom …; ohne Zwischenspeicher eine klare Fehlermeldung |
 | Fahrzeug unbekannt | „Keine Beschwerden geliefert. Hersteller, Modell und Baujahr prüfen.“ |
 | Gemini ausgefallen oder überlastet | Bis zu fünf Versuche je Aufruf, dann Fehler mit der Meldung von Gemini und der Knopf „Erneut versuchen“ |
-| KI-Antwort nicht eindeutig | Fehler mit Angabe, was nicht stimmt (Paket, Beschwerde-Nummer); bei den Zusammenfassungen stattdessen „Bündel ohne Zusammenfassung“ |
+| KI-Antwort nicht eindeutig | Fehler mit Angabe, was nicht stimmt (Paket, Beschwerde-Nummer); bei den Zusammenfassungen stattdessen „Probleme ohne Zusammenfassung“ |
 | n8n meldet länger nichts | Störungsmeldung (30 s am Anfang, sonst 4 Minuten) |
-| Freigabe unvollständig | Die Middleware lehnt ab, solange nicht jedes Bündel entschieden ist |
+| Freigabe unvollständig | Die Middleware lehnt ab, solange nicht jedes Problem entschieden ist |
 
 Ein Neuladen der Seite behält den Lauf (Adresse `?lauf=…`). Noch nicht abgeschickte Entscheidungen gehen dabei verloren.
 
 ## Grenzen
 
-- Wie gut die Bündel sind, hängt an der Gruppierung durch Gemini. Sie fasst vorsichtig zusammen; ähnliche, aber nicht gleiche Probleme bleiben
-  getrennt. Viele kleine Bündel sind dann ein ehrliches Ergebnis und kein Fehler.
+- Wie gut die Probleme sind, hängt an der Gruppierung durch Gemini. Sie fasst vorsichtig zusammen; ähnliche, aber nicht gleiche Probleme bleiben
+  getrennt. Viele kleine Probleme sind dann ein ehrliches Ergebnis und kein Fehler.
 - Die Zusammenfassungen und Rückruf-Vorschläge stammen von der KI. Der Code prüft Form, Quellen und Rückrufnummern, nicht ob ein Satz inhaltlich stimmt;
   deshalb stehen die Quellen dabei, und der Rückruf ist als „Vorschlag der KI, nicht geprüft“ gekennzeichnet.
 - Der Link zum Rückrufportal führt über die Kampagnennummer auf <https://www.nhtsa.gov/recalls>. Die Seite ist eine Anwendung der NHTSA; ob die Suche mit
@@ -192,7 +200,7 @@ Ein Neuladen der Seite behält den Lauf (Adresse `?lauf=…`). Noch nicht abgesc
 ## Ordner
 
 ```
-src/dashboard/    Abruf-Leiste, Einstellungen, Fortschritt, Systemfenster, Bündel, Ausgeschlossene, Rückrufe, Fachbegriffe, Bericht
+src/dashboard/    Abruf-Leiste, Einstellungen, Fortschritt, Systemfenster, Probleme, Ausgeschlossene, Rückrufe, Fachbegriffe, Bericht
 src/gemeinsam/    radar.ts (Fachlogik), messung.ts (CSV, Kappa), Typen, Prüfung der Meldungen, Tests
 server/           Vite-Middleware: Rückmeldungen von n8n, Freigabe, Zwischenspeicher, Statusprüfung
 n8n/              workflow.json (erzeugt) und code/ (die Code-Knoten als normale JS-Dateien)

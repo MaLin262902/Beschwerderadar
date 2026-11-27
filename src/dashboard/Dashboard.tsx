@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MutableRefObject } from 'react';
 import { sendeFreigabe, starteLauf } from '../api/client';
 import { erlaubteKategorien, labelSchluessel } from '../gemeinsam/radar';
 import type { Einstellungen, Entscheidungswert, Fahrzeug, Zuordnung } from '../gemeinsam/typen';
@@ -16,7 +16,14 @@ import { useLauf } from './useLauf';
 
 const datumZeit = (iso: string) => new Date(iso).toLocaleString('de-DE');
 
-export function Dashboard() {
+interface Props {
+  /** Hier hinterlegt das Dashboard, wie „Neue Auswertung“ im Kopf wirkt. Gibt false zurück, wenn der Nutzer abbricht. */
+  neuRef: MutableRefObject<(() => boolean) | null>;
+  /** Alle Texte der aktuellen Auswertung, damit das Fachbegriffe-Verzeichnis nur Vorkommendes zeigt (null: keine Auswertung) */
+  onTexte: (texte: string | null) => void;
+}
+
+export function Dashboard({ neuRef, onTexte }: Props) {
   // Die Lauf-ID steht in der Adresse (?lauf=…), damit ein Neuladen der Seite den laufenden Lauf nicht verliert.
   const [runId, setRunId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('lauf'));
   const { lauf, stoerung } = useLauf(runId);
@@ -29,6 +36,11 @@ export function Dashboard() {
   const [neueBuendel, setNeueBuendel] = useState<NeuesBuendel[]>([]);
   const [sendet, setSendet] = useState(false);
   const [sendeFehler, setSendeFehler] = useState<string | null>(null);
+  const [leisteOffen, setLeisteOffen] = useState(true);
+  const [listeOffen, setListeOffen] = useState(false);
+  const [ausOffen, setAusOffen] = useState(false);
+  // Das Problem, zu dem „Freigabe abschließen“ zuletzt gesprungen ist
+  const [hervor, setHervor] = useState<string | null>(null);
 
   const buendel = lauf?.buendel ?? [];
   const ausgeschlossen = lauf?.ausgeschlossen ?? [];
@@ -40,7 +52,7 @@ export function Dashboard() {
   const laeuft = !!lauf && !lauf.fehler && lauf.schritte.bericht !== 'fertig';
   const entscheidungen = Object.fromEntries(buendel.map((b) => [b.id, stand[b.id]?.entscheidung])) as Record<string, Entscheidungswert | undefined>;
 
-  // Zuordnungen in die Form für den Server bringen; solche, deren neues Bündel es nicht mehr gibt, fallen weg.
+  // Zuordnungen in die Form für den Server bringen; solche, deren neues Problem es nicht mehr gibt, fallen weg.
   const zuordnungen: Zuordnung[] = Object.entries(zuordnung).flatMap(([odi, ziel]): Zuordnung[] => {
     if (!ziel.startsWith('neu:')) return [{ odiNumber: Number(odi), ziel: { buendelId: ziel } }];
     const n = neueBuendel.find((x) => `neu:${x.key}` === ziel);
@@ -48,6 +60,53 @@ export function Dashboard() {
   });
   const konflikte = zuordnungen.filter((z) => 'buendelId' in z.ziel && entscheidungen[z.ziel.buendelId] === 'verworfen').length;
   const bereit = offen === 0 && konflikte === 0;
+  // Die Maschine ist durch: Ab jetzt ist der Nutzer dran (oder der Bericht liegt schon vor).
+  const durchlaufFertig = !!lauf && !lauf.fehler && (lauf.warteAufFreigabe || lauf.freigabeGesendet || lauf.schritte.bericht === 'fertig');
+  const listeKlickbar = durchlaufFertig || !!lauf?.fehler;
+
+  // Nach dem Durchlauf wird die Leiste zur dezenten Zeile, davor ist sie offen.
+  useEffect(() => setLeisteOffen(!durchlaufFertig), [durchlaufFertig]);
+
+  const korpus = lauf?.buendel
+    ? [
+        ...buendel.flatMap((b) => [b.label, b.kategorie, ...(b.zusammenfassung ?? []).map((s) => s.text), ...(b.rueckrufe ?? []).map((r) => r.grund), ...b.beschwerden.flatMap((x) => [x.kurzfassung, x.begruendung, x.original])]),
+        ...ausgeschlossen.flatMap((a) => [a.label, a.kurzfassung, a.original]),
+        'NHTSA ODI',
+        lauf.rueckrufe?.length ? 'Rückruf Kampagne' : '',
+      ].join('\n')
+    : null;
+  useEffect(() => onTexte(korpus), [korpus, onTexte]);
+
+  const zuruecksetzen = () => {
+    setStand({});
+    setZuordnung({});
+    setNeueBuendel([]);
+    setSendeFehler(null);
+    setSendet(false);
+    setListeOffen(false);
+    setAusOffen(false);
+    setHervor(null);
+  };
+
+  neuRef.current = () => {
+    const unfertig = !!lauf && !lauf.fehler && lauf.schritte.bericht !== 'fertig';
+    if (unfertig && !window.confirm('Die aktuelle Auswertung ist noch nicht abgeschlossen. Ihre Entscheidungen gehen verloren. Trotzdem neu beginnen?')) return false;
+    window.history.replaceState(null, '', window.location.pathname);
+    zuruecksetzen();
+    setStartFehler(null);
+    setRunId(null);
+    setLeisteOffen(true);
+    window.scrollTo({ top: 0 });
+    return true;
+  };
+
+  /** Scrollt zu einem Element, sobald es (nach dem Aufklappen) sichtbar ist. */
+  const springe = (id: string) =>
+    window.setTimeout(() => {
+      const el = document.getElementById(id);
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el?.focus({ preventScroll: true });
+    }, 60);
 
   const abrufen = async (fahrzeug: Fahrzeug, einstellungen: Einstellungen) => {
     setStartet(true);
@@ -56,11 +115,8 @@ export function Dashboard() {
       const id = `lauf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       await starteLauf({ runId: id, fahrzeug, einstellungen });
       window.history.replaceState(null, '', `?lauf=${encodeURIComponent(id)}`);
-      setStand({});
-      setZuordnung({});
-      setNeueBuendel([]);
-      setSendeFehler(null);
-      setSendet(false);
+      zuruecksetzen();
+      setLeisteOffen(true);
       setRunId(id);
     } catch (e) {
       setStartFehler((e as Error).message);
@@ -96,6 +152,23 @@ export function Dashboard() {
     }
   };
 
+  /** „Freigabe abschließen“ ist immer klickbar: Fehlt noch etwas, springt es dorthin. */
+  const weiterOderAbschliessen = () => {
+    const unentschieden = buendel.find((b) => !stand[b.id]?.entscheidung);
+    if (unentschieden) {
+      setHervor(unentschieden.id);
+      springe(`problem-${unentschieden.id}`);
+      return;
+    }
+    const konflikt = zuordnungen.find((z) => 'buendelId' in z.ziel && entscheidungen[z.ziel.buendelId] === 'verworfen');
+    if (konflikt) {
+      setAusOffen(true);
+      springe(`aus-${konflikt.odiNumber}`);
+      return;
+    }
+    void abschliessen();
+  };
+
   // Nach dem Neuladen der Seite stehen die Entscheidungen nur noch im Protokoll.
   const endgueltig = (id: string): BuendelEntscheidung => {
     const e = lauf?.protokoll?.buendel.find((x) => x.id === id);
@@ -105,12 +178,22 @@ export function Dashboard() {
   const f = lauf?.fahrzeug;
   return (
     <div className={styles.dashboard}>
-      <AbrufLeiste auswahl={auswahl} onAuswahl={aendere} startet={startet} aktiv={laeuft && !lauf?.warteAufFreigabe} fehler={startFehler} onAbrufen={abrufen} />
+      <AbrufLeiste
+        auswahl={auswahl}
+        onAuswahl={aendere}
+        startet={startet}
+        aktiv={laeuft && !lauf?.warteAufFreigabe}
+        fehler={startFehler}
+        onAbrufen={abrufen}
+        offen={leisteOffen}
+        einklappbar={durchlaufFertig}
+        onOffen={setLeisteOffen}
+      />
 
       {!runId && (
         <div className={styles.leer}>
           <h2>Noch kein Abruf gestartet</h2>
-          <p>Fahrzeug wählen, bei Bedarf unter „Einstellungen“ Menge und Problemfelder anpassen und „Neue Beschwerden abrufen“ klicken. Hier erscheinen dann Fortschritt, Bündel, Freigabe, Bericht und Protokoll.</p>
+          <p>Fahrzeug wählen, bei Bedarf unter „Einstellungen“ Menge und Problemfelder anpassen und „Neue Beschwerden abrufen“ klicken. Hier erscheinen dann Fortschritt, Probleme, Freigabe, Bericht und Protokoll.</p>
         </div>
       )}
 
@@ -166,10 +249,32 @@ export function Dashboard() {
 
           {buendel.length > 0 && (
             <section aria-labelledby="buendel-titel">
-              <h2 id="buendel-titel" className={styles.blockTitel}>
-                Bündel ({buendel.length}), nach Anzahl sortiert
+              <h2 id="buendel-titel" className={styles.problemKopf}>
+                <button
+                  type="button"
+                  className={styles.problemLeiste}
+                  data-pulsiert={lauf?.warteAufFreigabe && !listeOffen ? 'ja' : undefined}
+                  disabled={!listeKlickbar}
+                  aria-expanded={listeOffen}
+                  onClick={() => setListeOffen(!listeOffen)}
+                >
+                  <span className={styles.problemZahl}>{buendel.length}</span>
+                  <span className={styles.problemText}>
+                    <strong>{buendel.length === 1 ? 'Problem gefunden' : 'Probleme gefunden'}, nach Anzahl sortiert</strong>
+                    <span>
+                      {!listeKlickbar
+                        ? 'Gemini schreibt noch die Zusammenfassungen …'
+                        : listeOffen
+                          ? 'Klicken zum Einklappen'
+                          : lauf?.warteAufFreigabe
+                            ? 'Jetzt prüfen: Klicken, um alle Probleme auszuklappen'
+                            : 'Klicken zum Ausklappen'}
+                    </span>
+                  </span>
+                  <span aria-hidden="true">{listeOffen ? '▼' : '▶'}</span>
+                </button>
               </h2>
-              {lauf?.schritte.aufbereitung === 'laeuft' && <p className={styles.leise}>Gemini schreibt noch die Zusammenfassungen. Sobald sie da sind, lässt sich entscheiden.</p>}
+              {listeOffen && (
               <div className={styles.buendelListe}>
                 {buendel.map((b, i) => (
                   <BuendelKarte
@@ -183,27 +288,38 @@ export function Dashboard() {
                     zugeordnet={ausgeschlossen.filter((a) => zuordnung[a.odiNumber] === b.id)}
                     onEntscheiden={(wert) => setStand((s) => ({ ...s, [b.id]: { ...s[b.id], entscheidung: wert } }))}
                     onKategorie={(k) => setStand((s) => ({ ...s, [b.id]: { ...s[b.id], kategorie: k } }))}
+                    hervor={hervor === b.id && !stand[b.id]?.entscheidung}
                   />
                 ))}
               </div>
+              )}
 
-              {lauf?.warteAufFreigabe && (
+              {listeOffen && lauf?.warteAufFreigabe && (
                 <div className={zusatz.freigabe} data-stufe={bereit ? 'bereit' : 'offen'}>
                   <p>
                     {offen > 0
-                      ? `Noch ${offen} von ${buendel.length} Bündeln ohne Entscheidung. Ohne Freigabe geht der Workflow nicht weiter.`
+                      ? `Noch ${offen} von ${buendel.length} Problemen ohne Entscheidung. Ein Klick auf „Freigabe abschließen“ springt zum nächsten offenen Problem.`
                       : konflikte > 0
-                        ? `${konflikte} zugeordnete ${konflikte === 1 ? 'Beschwerde gehört' : 'Beschwerden gehören'} zu einem verworfenen Bündel. Bitte unten ändern.`
-                        : 'Alle Bündel sind entschieden. Nur bestätigte Bündel kommen in den Bericht.'}
+                        ? `${konflikte} zugeordnete ${konflikte === 1 ? 'Beschwerde gehört' : 'Beschwerden gehören'} zu einem verworfenen Problem. Bitte unten ändern.`
+                        : 'Alle Probleme sind entschieden. Nur bestätigte Probleme kommen in den Bericht.'}
                     {zuordnungen.length > 0 ? ` ${zuordnungen.length} Beschwerden von Hand zugeordnet.` : ''}
                     {ausgeschlossen.length > zuordnungen.length ? (
                       <>
                         {' '}
-                        <a href="#ausserhalb">{ausgeschlossen.length - zuordnungen.length} Beschwerden außerhalb unseres Bereichs ansehen</a>
+                        <a
+                          href="#ausserhalb"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setAusOffen(true);
+                            springe('ausserhalb');
+                          }}
+                        >
+                          {ausgeschlossen.length - zuordnungen.length} Beschwerden außerhalb unseres Bereichs ansehen
+                        </a>
                       </>
                     ) : null}
                   </p>
-                  <button type="button" className={styles.knopfHaupt} disabled={!bereit || sendet} onClick={abschliessen}>
+                  <button type="button" className={styles.knopfHaupt} disabled={sendet} onClick={weiterOderAbschliessen}>
                     {sendet ? 'Wird gesendet …' : 'Freigabe abschließen'}
                   </button>
                   {sendeFehler && (
@@ -217,7 +333,7 @@ export function Dashboard() {
           )}
 
           {lauf?.protokoll && <BerichtAnsicht lauf={lauf} protokoll={lauf.protokoll} />}
-          {f && lauf?.rueckrufeStatus && <RueckrufKarte fahrzeug={f} rueckrufe={lauf.rueckrufe} status={lauf.rueckrufeStatus} />}
+          {f && lauf?.rueckrufeStatus && <RueckrufKarte key={runId} fahrzeug={f} rueckrufe={lauf.rueckrufe} status={lauf.rueckrufeStatus} />}
           {ausListe.length > 0 && (
             <AusgeschlosseneKarte
               ausgeschlossen={ausListe}
@@ -236,6 +352,8 @@ export function Dashboard() {
                 })
               }
               onNeuesBuendel={legeNeuesBuendelAn}
+              offen={ausOffen}
+              onOffen={setAusOffen}
             />
           )}
         </>

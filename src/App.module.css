@@ -139,3 +139,8 @@
   flex: 1;
   padding: clamp(14px, 1.6vw, 26px) clamp(16px, 2vw, 32px) 3rem;
 }
+
+.menue button.neu {
+  border-color: var(--accent);
+  color: var(--accent);
+}

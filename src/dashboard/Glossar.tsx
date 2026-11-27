@@ -1,14 +1,15 @@
-import { useState } from 'react';
-import { GLOSSAR, GLOSSAR_GRUPPEN } from '../gemeinsam/glossar';
+import { useMemo, useState } from 'react';
+import { GLOSSAR_GRUPPEN, vorkommendeBegriffe } from '../gemeinsam/glossar';
 import styles from './Zusatz.module.css';
 
 const norm = (t: string) => t.toLowerCase();
 
-/** Verzeichnis der Fachbegriffe, mit Suche. Zur Orientierung, nicht als geprüfte Definition. */
-export function Glossar() {
+/** Fachbegriffe, die in der aktuellen Auswertung vorkommen, mit Suche. Zur Orientierung, nicht als geprüfte Definition. */
+export function Glossar({ texte }: { texte: string | null }) {
   const [suche, setSuche] = useState('');
   const q = norm(suche.trim());
-  const treffer = GLOSSAR.filter((b) => !q || norm(`${b.begriff} ${b.lang ?? ''} ${b.text}`).includes(q));
+  const vorhanden = useMemo(() => vorkommendeBegriffe(texte ?? ''), [texte]);
+  const treffer = vorhanden.filter((b) => !q || norm(`${b.begriff} ${b.lang ?? ''} ${b.text}`).includes(q));
 
   return (
     <div className={styles.glossar}>
@@ -16,11 +17,16 @@ export function Glossar() {
       <p className={styles.hinweis}>
         Zur Orientierung für alle, die nicht täglich mit Fahrzeugtechnik arbeiten. Die Erklärungen sind kurz gehalten und von Hand geschrieben, nicht von der KI. Bitte vor einer Verwendung in der Präsentation prüfen.
       </p>
+      <p role="status">
+        {texte === null
+          ? 'Noch keine Auswertung. Sobald die Probleme gebildet sind, stehen hier die Begriffe, die darin vorkommen.'
+          : `${vorhanden.length} Begriffe kommen in der aktuellen Auswertung vor.`}
+      </p>
       <label className={styles.feld}>
         <span>Suchen</span>
         <input type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="z. B. FSD, HUD, OTA" />
       </label>
-      {treffer.length === 0 && <p>Kein Begriff gefunden.</p>}
+      {q && treffer.length === 0 && <p>Kein Begriff gefunden.</p>}
       {GLOSSAR_GRUPPEN.map((g) => {
         const liste = treffer.filter((b) => b.gruppe === g);
         if (liste.length === 0) return null;

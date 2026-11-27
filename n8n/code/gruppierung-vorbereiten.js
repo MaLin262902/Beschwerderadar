@@ -3,7 +3,7 @@ const ein = $('Einordnung vollständig').first().json;
 const bedien = ein.einordnungen.filter((e) => e.bedienproblem);
 
 const regeln =
-  'Du fasst Fahrerbeschwerden zu Bündeln zusammen. Du bekommst Beschwerden aus dem Bereich Cockpit und HMI, jeweils mit laufender Nr. (1 bis ' + bedien.length + '), ' +
+  'Du fasst Fahrerbeschwerden zu Problemen zusammen. Du bekommst Beschwerden aus dem Bereich Cockpit und HMI, jeweils mit laufender Nr. (1 bis ' + bedien.length + '), ' +
   'Problemfeld, Label und Kurzfassung. Bilde Gruppen aus Beschwerden, die dasselbe Problem aus Sicht der Bedienung beschreiben.\n\n' +
   'Regeln:\n' +
   '1. Jede Beschwerde steht in genau einer Gruppe. Keine fehlt, keine steht doppelt.\n' +

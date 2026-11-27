@@ -144,7 +144,7 @@ const einordnungAuswerten = code('Einordnung auswerten', P(7, 1), 'einordnung-au
 const einordnungOk = wenn('Einordnung gültig?', P(8, 1));
 const nachfrageNoetig = wenn('Nachfrage nötig?', P(9, 1), '={{ $json.teilweise }}');
 
-// Zeile 3: Nachfrage, Gruppierung, Bündel
+// Zeile 3: Nachfrage, Gruppierung, Probleme
 const nachfrageVorbereiten = code('Nachfrage vorbereiten', P(0, 2), 'nachfrage-vorbereiten.js');
 const nachfrageSchleife = schleife('Nachfragen einzeln abfragen', P(1, 2));
 const geminiNachfrage = gemini('Gemini: Nachfrage', P(2, 2, UNTEN));
@@ -153,18 +153,18 @@ const einordnungVollOk = wenn('Einordnung vollständig?', P(4, 2));
 const meldenEinordnung = melden('Melden: Einordnung fertig', P(5, 2));
 const gruppierungVorbereiten = code('Gruppierung vorbereiten', P(6, 2), 'gruppierung-vorbereiten.js');
 const geminiGruppierung = gemini('Gemini: Gruppierung', P(7, 2));
-const buendeln = code('Bündeln', P(8, 2), 'buendeln.js');
-const buendelungOk = wenn('Bündelung gültig?', P(9, 2));
-const buendelDa = wenn('Bündel vorhanden?', P(10, 2), '={{ $json.hatBuendel }}');
-const meldenKeine = melden('Melden: Keine Bündel', P(11, 2, UNTEN));
+const buendeln = code('Probleme bilden', P(8, 2), 'buendeln.js');
+const buendelungOk = wenn('Probleme gültig?', P(9, 2));
+const buendelDa = wenn('Probleme vorhanden?', P(10, 2), '={{ $json.hatBuendel }}');
+const meldenKeine = melden('Melden: Keine Probleme', P(11, 2, UNTEN));
 
 // Zeile 4: Aufbereitung, Freigabe, Bericht
-const meldenBuendelung = melden('Melden: Bündelung fertig', P(0, 3));
+const meldenBuendelung = melden('Melden: Gruppierung fertig', P(0, 3));
 const aufbereitungVorbereiten = code('Aufbereitung vorbereiten', P(1, 3), 'aufbereitung-vorbereiten.js');
-const aufbereitungSchleife = schleife('Bündel-Blöcke einzeln abfragen', P(2, 3));
+const aufbereitungSchleife = schleife('Problem-Blöcke einzeln abfragen', P(2, 3));
 const meldenBlock = melden('Melden: Block', P(3, 3, UNTEN));
-const pauseBlock = pause('Pause vor Zusammenfassung', P(4, 3, UNTEN), "$('Bündel-Blöcke einzeln abfragen').item.json.pause");
-const geminiAufbereitung = gemini('Gemini: Zusammenfassung', P(5, 3, UNTEN), "$('Bündel-Blöcke einzeln abfragen').item.json.anfrage");
+const pauseBlock = pause('Pause vor Zusammenfassung', P(4, 3, UNTEN), "$('Problem-Blöcke einzeln abfragen').item.json.pause");
+const geminiAufbereitung = gemini('Gemini: Zusammenfassung', P(5, 3, UNTEN), "$('Problem-Blöcke einzeln abfragen').item.json.anfrage");
 const aufbereitungAuswerten = code('Aufbereitung auswerten', P(3, 3), 'aufbereitung-auswerten.js');
 const meldenWartet = melden('Melden: Wartet auf Freigabe', P(4, 3), '={{ JSON.stringify({ ...$json.meldung, daten: { ...$json.meldung.daten, resumeUrl: $execution.resumeUrl } }) }}');
 const warten = neu('Warten auf Freigabe', 'n8n-nodes-base.wait', 1.1, P(5, 3), { resume: 'webhook', httpMethod: 'POST', options: {} }, { webhookId: uuid('wait-beschwerde-radar') });
@@ -258,14 +258,14 @@ verbinde(berichtSpeichern, meldenFertig);
 const notiz = (name, position, breite, hoehe, text, farbe = 7) => neu(name, 'n8n-nodes-base.stickyNote', 1, position, { content: text, height: hoehe, width: breite, color: farbe });
 notiz('Notiz Überblick', [200, -520], 1500, 250,
   '## Honberg Insight (Honberg Motors, Cockpit- und HMI-Design)\n' +
-  'NHTSA-Beschwerden abrufen, mit Gemini einordnen und zu Bündeln zusammenfassen, Zusammenfassung mit Quellen und mögliche Rückrufe ergänzen, **Mensch gibt frei**, Bericht und Protokoll schreiben.\n\n' +
-  'Der Ablauf steht in Zeilen: **1** Abruf, **2** Rückrufe und Einordnung, **3** Gruppierung und Bündel, **4** Aufbereitung, Freigabe und Bericht, **5** Abschluss und Fehler. ' +
+  'NHTSA-Beschwerden abrufen, mit Gemini einordnen und zu Problemen zusammenfassen, Zusammenfassung mit Quellen und mögliche Rückrufe ergänzen, **Nutzer gibt frei**, Bericht und Protokoll schreiben.\n\n' +
+  'Der Ablauf steht in Zeilen: **1** Abruf, **2** Rückrufe und Einordnung, **3** Gruppierung und Probleme, **4** Aufbereitung, Freigabe und Bericht, **5** Abschluss und Fehler. ' +
   'Jeder Schritt meldet seinen Stand über **Melden: …** an das Dashboard. Gemini braucht `GEMINI_API_KEY` in der `.env`.\n' +
   'Der Workflow wird mit `npm run workflow` aus `n8n/code` und `src/gemeinsam/radar.ts` erzeugt. Änderungen dort machen, nicht hier.');
 notiz('Notiz Zwischenspeicher', [P(7, 0)[0] - 20, P(0, 0, UNTEN)[1] + 120], 1000, 130, '## Zwischenspeicher\nGelingt der Abruf, wird er lokal gespeichert (Ordner `cache/`). Fällt die NHTSA aus, nutzt der Workflow den letzten Abruf, und das Dashboard zeigt „Zwischengespeicherte Daten vom …“.', 5);
 notiz('Notiz Einordnung', [P(0, 1)[0], P(0, 1)[1] - 230], 1500, 150, '## Rückrufe und Einordnung mit Gemini\nZehn Beschwerden je Aufruf, damit die kostenlose Stufe reicht. Jedes Paket läuft einzeln in einer Schleife und wird bei Störungen bis zu fünfmal wiederholt. Jede Antwort wird gegen das Schema geprüft: Zuständigkeit (Cockpit und HMI), Problemfeld, Label. Die offiziellen Rückrufe zum Fahrzeug holt der Workflow direkt von der NHTSA.', 6);
-notiz('Notiz Bündelung', [P(0, 2)[0], P(0, 2)[1] - 230], 1500, 150, '## Gruppierung\nAusgelassene Beschwerden werden einmal nachgefragt, alles andere Unklare bricht den Lauf mit Meldung ab. Danach gruppiert Gemini ähnliche Probleme zu Bündeln; Anzahlen und Unfälle zählt der Code. Beschwerden außerhalb des Bereichs bleiben sichtbar und lassen sich später zuordnen.', 6);
-notiz('Notiz Mensch', [P(0, 3)[0], P(0, 3)[1] - 230], 1500, 150, '## Aufbereitung und Human-in-the-Loop\nGemini schreibt je Bündel eine Zusammenfassung, jeder Satz mit Quellen (NHTSA-Nummern), und schlägt mögliche Rückrufe vor. Der Code prüft Quellen und Rückrufnummern. Danach wartet der Workflow, bis im Dashboard **jedes** Bündel bestätigt oder verworfen wurde. Nur freigegebene Bündel kommen in den Bericht.', 4);
+notiz('Notiz Gruppierung', [P(0, 2)[0], P(0, 2)[1] - 230], 1500, 150, '## Gruppierung\nAusgelassene Beschwerden werden einmal nachgefragt, alles andere Unklare bricht den Lauf mit Meldung ab. Danach gruppiert Gemini ähnliche Beschwerden zu Problemen; Anzahlen und Unfälle zählt der Code. Beschwerden außerhalb des Bereichs bleiben sichtbar und lassen sich später zuordnen.', 6);
+notiz('Notiz Nutzer', [P(0, 3)[0], P(0, 3)[1] - 230], 1500, 150, '## Aufbereitung und Human-in-the-Loop\nGemini schreibt je Problem eine Zusammenfassung, jeder Satz mit Quellen (NHTSA-Nummern), und schlägt mögliche Rückrufe vor. Der Code prüft Quellen und Rückrufnummern. Danach wartet der Workflow, bis im Dashboard **jedes** Probleme bestätigt oder verworfen wurde. Nur freigegebene Probleme kommen in den Bericht.', 4);
 
 const workflow = {
   id: 'BeschwerdeRadar01',

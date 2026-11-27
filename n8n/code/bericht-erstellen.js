@@ -1,8 +1,8 @@
-// Schritt 5: Entscheidungen und Zuordnungen des Menschen prüfen, Bericht und Protokoll erstellen. Nur bestätigte Bündel kommen in den Bericht.
+// Schritt 5: Entscheidungen und Zuordnungen des Nutzers prüfen, Bericht und Protokoll erstellen. Nur bestätigte Probleme kommen in den Bericht.
 const eingabe = $('Eingabe prüfen').first().json;
 const bereit = $('Beschwerden bereit').first().json;
 const ein = $('Einordnung vollständig').first().json;
-const bn = $('Bündeln').first().json;
+const bn = $('Probleme bilden').first().json;
 const rueckrufe = $('Rückrufe auswerten').first().json.rueckrufe;
 const felder = eingabe.einstellungen.problemfelder;
 const jetzt = new Date().toISOString();
@@ -11,7 +11,7 @@ let entschieden = [];
 let ausgeschlossen = bn.ausgeschlossen;
 let zuordnungen = [];
 if (bn.hatBuendel) {
-  // Bündel mit Zusammenfassung und Rückruf-Vorschlägen (Ergebnis der Aufbereitung)
+  // Probleme mit Zusammenfassung und Rückruf-Vorschlägen (Ergebnis der Aufbereitung)
   const buendel = $('Aufbereitung auswerten').first().json.buendel;
   const body = $input.first().json.body || {};
   const p = pruefeEntscheidungen(buendel, body.entscheidungen, felder);
@@ -59,7 +59,7 @@ return [
         ereignisse: bn.hatBuendel ? [{ schritt: 'freigabe', status: 'fertig' }, { schritt: 'bericht', status: 'fertig' }] : [{ schritt: 'bericht', status: 'fertig' }],
         daten: { protokoll },
         verlauf: [
-          ...(bn.hatBuendel ? [{ text: 'Freigabe erhalten: ' + z.bestaetigt + ' Bündel bestätigt, ' + z.verworfen + ' verworfen, ' + z.zugeordnet + ' Beschwerden zugeordnet.' }] : []),
+          ...(bn.hatBuendel ? [{ text: 'Freigabe erhalten: ' + z.bestaetigt + ' Probleme bestätigt, ' + z.verworfen + ' verworfen, ' + z.zugeordnet + ' Beschwerden zugeordnet.' }] : []),
           { text: 'Bericht und Prüfprotokoll erstellt und gespeichert.' },
         ],
       },

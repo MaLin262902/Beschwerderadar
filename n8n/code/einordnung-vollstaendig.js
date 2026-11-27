@@ -42,7 +42,7 @@ const verlauf = [
   ),
 ];
 if (neueFelder.length > 0) verlauf.push({ text: 'Neue Problemfelder, die die KI vorschlägt: ' + neueFelder.join(', ') + '. Sie werden bei der Freigabe bestätigt.' });
-verlauf.push({ text: 'Gemini fasst ähnliche Beschwerden zu Bündeln zusammen.' });
+verlauf.push({ text: 'Gemini fasst ähnliche Beschwerden zu Problemen zusammen.' });
 
 return [
   {

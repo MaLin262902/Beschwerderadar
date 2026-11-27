@@ -1,4 +1,4 @@
-// Schritt 3b: Gruppierung der KI prüfen und Bündel bilden. Anzahlen und Unfälle zählt der Code aus den NHTSA-Feldern.
+// Schritt 3b: Gruppierung der KI prüfen und Probleme bilden. Anzahlen und Unfälle zählt der Code aus den NHTSA-Feldern.
 // Jede Beschwerde muss genau einer Gruppe zugeordnet sein, sonst Fehler. Gruppen mit gemischten Problemfeldern werden nach Problemfeld geteilt.
 const bereit = $('Beschwerden bereit').first().json;
 const ein = $('Einordnung vollständig').first().json;
@@ -33,14 +33,14 @@ return [
       hatBuendel,
       meldung: {
         runId: bereit.runId,
-        // Ohne Bündel gibt es nichts zusammenzufassen und nichts freizugeben.
+        // Ohne Probleme gibt es nichts zusammenzufassen und nichts freizugeben.
         ereignisse: hatBuendel
           ? [{ schritt: 'buendelung', status: 'fertig' }, { schritt: 'aufbereitung', status: 'laeuft' }]
           : [{ schritt: 'buendelung', status: 'fertig' }, { schritt: 'aufbereitung', status: 'uebersprungen' }, { schritt: 'freigabe', status: 'uebersprungen' }],
         daten: { buendel, ausgeschlossen },
         verlauf: [
           verlaufMitDetail(
-            hatBuendel ? bedien.length + ' Beschwerden zu ' + buendel.length + ' Bündeln zusammengefasst.' : 'Keine Beschwerde im Bereich Cockpit und HMI: Es gibt nichts zu bündeln.',
+            hatBuendel ? bedien.length + ' Beschwerden zu ' + buendel.length + ' Problemen zusammengefasst.' : 'Keine Beschwerde im Bereich Cockpit und HMI: Es gibt nichts zu gruppieren.',
             anfrage,
             beispielAntwort,
           ),

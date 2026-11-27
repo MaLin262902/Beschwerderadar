@@ -6,9 +6,9 @@
 export const SCHRITTE = [
   { id: 'abruf', titel: 'Abruf', text: 'Beschwerden bei der NHTSA abrufen' },
   { id: 'einordnung', titel: 'Einordnung', text: 'Gemini ordnet jede Beschwerde ein' },
-  { id: 'buendelung', titel: 'Bündelung', text: 'Ähnliche Probleme zusammenfassen' },
+  { id: 'buendelung', titel: 'Gruppierung', text: 'Ähnliche Beschwerden zu Problemen zusammenfassen' },
   { id: 'aufbereitung', titel: 'Aufbereitung', text: 'Zusammenfassung mit Quellen und mögliche Rückrufe' },
-  { id: 'freigabe', titel: 'Freigabe', text: 'Der Mensch prüft jedes Bündel' },
+  { id: 'freigabe', titel: 'Freigabe', text: 'Der Nutzer prüft jedes Problem' },
   { id: 'bericht', titel: 'Bericht', text: 'Bericht und Protokoll erstellen' },
 ] as const;
 
@@ -97,15 +97,15 @@ export interface Buendel {
   /** Beschwerden mit Unfall, Verletzten oder Toten laut NHTSA-Feldern */
   mitUnfall: number;
   beschwerden: BuendelBeschwerde[];
-  /** Beschwerden, die der Mensch aus „Außerhalb unseres Bereichs“ dazugegeben hat */
+  /** Beschwerden, die der Nutzer aus „Außerhalb unseres Bereichs“ dazugegeben hat */
   manuellHinzu?: number[];
-  /** Vom Menschen neu angelegtes Bündel */
+  /** Vom Nutzer neu angelegtes Problem */
   manuell?: boolean;
   zusammenfassung?: ZusammenfassungsSatz[] | null;
   rueckrufe?: RueckrufVorschlag[];
 }
 
-/** Beschwerde, die die KI als nicht zuständig eingeordnet hat. Der Mensch kann sie einem Bündel zuordnen. */
+/** Beschwerde, die die KI als nicht zuständig eingeordnet hat. Der Nutzer kann sie einem Problem zuordnen. */
 export interface Ausgeschlossen {
   odiNumber: number;
   eingegangen: string;
@@ -130,7 +130,7 @@ export type Entscheidungswert = 'bestaetigt' | 'verworfen';
 export interface Entscheidung {
   buendelId: string;
   entscheidung: Entscheidungswert;
-  /** Nur bei „bestaetigt“: neues Problemfeld, wenn der Mensch es ändert */
+  /** Nur bei „bestaetigt“: neues Problemfeld, wenn der Nutzer es ändert */
   kategorie?: string;
 }
 

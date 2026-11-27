@@ -17,14 +17,14 @@ function ProtokollTabelle({ p }: { p: Protokoll }) {
   return (
     <>
       <p>
-        {z.beschwerden} Beschwerden eingeordnet, {z.imBereich} im Bereich Cockpit und HMI, {z.ausserhalb} außerhalb. {z.buendel} Bündel: {z.bestaetigt} bestätigt (inklusive von Hand angelegter), {z.verworfen} verworfen,
+        {z.beschwerden} Beschwerden eingeordnet, {z.imBereich} im Bereich Cockpit und HMI, {z.ausserhalb} außerhalb. {z.buendel} Probleme: {z.bestaetigt} bestätigt (inklusive von Hand angelegter), {z.verworfen} verworfen,
         bei {z.kategorieGeaendert} das Problemfeld der KI geändert, {z.zugeordnet} Beschwerden von Hand zugeordnet.
       </p>
       {p.buendel.length > 0 && (
         <table className={styles.tabelle}>
           <thead>
             <tr>
-              <th scope="col">Bündel</th>
+              <th scope="col">Problem</th>
               <th scope="col">Beschwerden</th>
               <th scope="col">Problemfeld</th>
               <th scope="col">Entscheidung</th>
@@ -53,7 +53,7 @@ function ProtokollTabelle({ p }: { p: Protokoll }) {
   );
 }
 
-/** Bericht (formatiertes Dokument, nur bestätigte Bündel) und Prüfprotokoll (alle Bündel, Korrekturen). */
+/** Bericht (formatiertes Dokument, nur bestätigte Probleme) und Prüfprotokoll (alle Probleme, Korrekturen). */
 export function BerichtAnsicht({ lauf, protokoll: p }: { lauf: Lauf; protokoll: Protokoll }) {
   const [reiter, setReiter] = useState<'bericht' | 'protokoll'>('bericht');
   const rahmen = useRef<HTMLIFrameElement>(null);

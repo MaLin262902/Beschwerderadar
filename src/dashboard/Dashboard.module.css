@@ -406,7 +406,7 @@
   color: var(--warn);
 }
 
-/* Bündel */
+/* Probleme */
 
 .buendelListe {
   display: flex;
@@ -617,4 +617,74 @@ button.unfall {
 button.unfall:hover,
 button.unfall:focus-visible {
   background: color-mix(in srgb, var(--inversion-strong) 30%, var(--inversion-bg));
+}
+
+/* Eingeklappte Leiste mit allen Problemen. Solange der Nutzer dran ist, pulsiert sie wie der laufende Schritt oben. */
+
+.problemKopf {
+  margin: 0 0 0.9rem;
+  font-size: 1rem;
+}
+
+.problemLeiste {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.9rem 1.1rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.problemLeiste:disabled {
+  cursor: progress;
+}
+
+.problemLeiste[data-pulsiert='ja'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  animation: puls 1.2s ease-in-out infinite;
+}
+
+.problemZahl {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.problemText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.problemText span {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.buendel[data-hervor='ja'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.buendel {
+  scroll-margin-top: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .problemLeiste[data-pulsiert='ja'] {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
 }

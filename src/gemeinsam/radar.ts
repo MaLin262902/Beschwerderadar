@@ -1,5 +1,5 @@
 /**
- * Fachlogik von Honberg Insight: Beschwerden normalisieren, Antworten der KI prüfen, Bündel bilden, Bericht schreiben.
+ * Fachlogik von Honberg Insight: Beschwerden normalisieren, Antworten der KI prüfen, Probleme bilden, Bericht schreiben.
  * Diese Datei ist die einzige Quelle: Die Tests prüfen sie direkt, der Generator (scripts/baue-workflow.mjs) bettet sie
  * in die Code-Knoten von n8n ein, und die Skripte für den Messmodus benutzen sie ebenfalls. Deshalb nur reine Funktionen
  * ohne Importe außer Typen.
@@ -44,12 +44,12 @@ export const ANZAHL_STANDARD = 50;
 /** Feste Mengenstufen im Dashboard. Dazu kommt eine freie Eingabe bis MAX_BESCHWERDEN. */
 export const ANZAHL_STUFEN = [25, 50, 100, 250, 500, 1000];
 export const PAKETGROESSE = 10;
-/** Wie viele Bündel pro KI-Aufruf zusammengefasst werden. */
+/** Wie viele Probleme pro KI-Aufruf zusammengefasst werden. */
 export const BUENDEL_CHUNK = 4;
 
 /**
  * Fahrzeuge zur Auswahl im Dashboard. Das erste ist die Voreinstellung: Beim Tesla Model 3 2023 stehen unter den neuesten 50 Beschwerden viele zu
- * Assistenzsystemen und Warnungen, die sich zu echten Bündeln zusammenfassen lassen.
+ * Assistenzsystemen und Warnungen, die sich zu echten Problemen zusammenfassen lassen.
  */
 export const FAHRZEUGE: Fahrzeug[] = [
   { make: 'Tesla', model: 'Model 3', modelYear: 2023 },
@@ -123,7 +123,7 @@ export function pruefeEinstellungen(x: unknown): { ok: true; einstellungen: Eins
 /** Grobe Schätzung vor dem Start: KI-Aufrufe und Dauer. Gemini braucht je Aufruf etwa 5 bis 10 Sekunden. */
 export function schaetzeAufwand(anzahl: number): { pakete: number; aufrufe: number; sekunden: number } {
   const pakete = Math.ceil(anzahl / PAKETGROESSE);
-  // Im Probelauf ergaben 50 Beschwerden 25 Bündel; bei größeren Mengen wiederholen sich Probleme öfter, deshalb ein Bündel je 2,5 Beschwerden.
+  // Im Probelauf ergaben 50 Beschwerden 25 Probleme; bei größeren Mengen wiederholen sich Probleme öfter, deshalb ein Problem je 2,5 Beschwerden.
   const buendel = Math.max(1, Math.round(anzahl * 0.4));
   const aufrufe = pakete + 1 + Math.ceil(buendel / BUENDEL_CHUNK);
   return { pakete, aufrufe, sekunden: aufrufe * (5 + pauseSekunden(aufrufe)) };
@@ -389,9 +389,9 @@ const alsBuendelBeschwerde = (b: Beschwerde, e: Einordnung): Buendel['beschwerde
 });
 
 /**
- * Fasst Beschwerden im Zuständigkeitsbereich zu Bündeln zusammen: gleiches Problemfeld und gleiches Label. Ohne `gruppen` gilt das Label der
+ * Fasst Beschwerden im Zuständigkeitsbereich zu Problemen zusammen: gleiches Problemfeld und gleiches Label. Ohne `gruppen` gilt das Label der
  * Einordnung, mit `gruppen` die Gruppierung der KI (ähnliche Probleme unter einem gemeinsamen Label). Sortiert nach Anzahl, dann nach
- * Beschwerden mit Unfall. Haben zwei Bündel denselben Namen (in verschiedenen Problemfeldern), bekommen sie (1) und (2).
+ * Beschwerden mit Unfall. Haben zwei Probleme denselben Namen (in verschiedenen Problemfeldern), bekommen sie (1) und (2).
  */
 export function bildeBuendel(beschwerden: Beschwerde[], einordnungen: Einordnung[], gruppen?: Gruppe[]): Buendel[] {
   const nachNummer = new Map(einordnungen.map((e) => [e.odiNumber, e]));
@@ -430,7 +430,7 @@ export function bildeBuendel(beschwerden: Beschwerde[], einordnungen: Einordnung
   });
 }
 
-/** Beschwerden, die die KI nicht im Zuständigkeitsbereich sieht. Sie bleiben sichtbar und lassen sich vom Menschen zuordnen. */
+/** Beschwerden, die die KI nicht im Zuständigkeitsbereich sieht. Sie bleiben sichtbar und lassen sich vom Nutzer zuordnen. */
 export function bildeAusgeschlossene(beschwerden: Beschwerde[], einordnungen: Einordnung[]): Ausgeschlossen[] {
   const nachNummer = new Map(einordnungen.map((e) => [e.odiNumber, e]));
   const liste: Ausgeschlossen[] = [];
@@ -452,7 +452,7 @@ export function bildeAusgeschlossene(beschwerden: Beschwerde[], einordnungen: Ei
   return liste;
 }
 
-/** Bei sehr großen Bündeln sieht die KI nur die neuesten Beschwerden; Quellen und Prüfung beziehen sich auf genau diese Sicht. */
+/** Bei sehr großen Problemen sieht die KI nur die neuesten Beschwerden; Quellen und Prüfung beziehen sich auf genau diese Sicht. */
 export const AUFBEREITUNG_MAX = 60;
 export const RUECKRUFE_IM_PROMPT = 40;
 export const aufbereitungsSicht = (b: Buendel): Buendel => (b.beschwerden.length > AUFBEREITUNG_MAX ? { ...b, beschwerden: b.beschwerden.slice(0, AUFBEREITUNG_MAX) } : b);
@@ -461,9 +461,9 @@ export const SAETZE_MAX = 4;
 export const saetzeMin = (anzahlBeschwerden: number) => Math.min(3, anzahlBeschwerden);
 
 /**
- * Prüft die Aufbereitung für einen Block von Bündeln: je Bündel eine Zusammenfassung aus drei bis vier Sätzen, jeder Satz mit Quellen,
- * dazu mögliche Rückrufe. Quellen sind laufende Nummern der Beschwerden im Bündel (1 bis n) und werden hier in NHTSA-Nummern übersetzt. Der
- * Code prüft nur die Form und dass jede Quelle zum Bündel gehört, nicht ob der Satz inhaltlich stimmt. Vorgeschlagene Rückrufe, die nicht in
+ * Prüft die Aufbereitung für einen Block von Problemen: je Problem eine Zusammenfassung aus drei bis vier Sätzen, jeder Satz mit Quellen,
+ * dazu mögliche Rückrufe. Quellen sind laufende Nummern der Beschwerden im Problem (1 bis n) und werden hier in NHTSA-Nummern übersetzt. Der
+ * Code prüft nur die Form und dass jede Quelle zum Problem gehört, nicht ob der Satz inhaltlich stimmt. Vorgeschlagene Rückrufe, die nicht in
  * der abgerufenen Liste stehen, werden verworfen und gezählt.
  */
 export function pruefeAufbereitungTeil(
@@ -485,25 +485,25 @@ export function pruefeAufbereitungTeil(
       return;
     }
     if (treffer.length > 1) {
-      probleme.push(`Bündel ${nr} kommt mehrfach vor`);
+      probleme.push(`Problem ${nr} kommt mehrfach vor`);
       return;
     }
     const e = treffer[0];
     const k = b.beschwerden.length;
     const saetze = e.saetze;
     if (!Array.isArray(saetze) || saetze.length < saetzeMin(k) || saetze.length > SAETZE_MAX) {
-      probleme.push(`Bündel ${nr}: Es braucht ${saetzeMin(k)} bis ${SAETZE_MAX} Sätze`);
+      probleme.push(`Problem ${nr}: Es braucht ${saetzeMin(k)} bis ${SAETZE_MAX} Sätze`);
       return;
     }
     const gepruefte: ZusammenfassungsSatz[] = [];
     for (const s of saetze as Record<string, unknown>[]) {
       const quellen = s?.quellen;
       if (!s || !istText(s.text) || (s.text as string).length > 400 || !Array.isArray(quellen) || quellen.length === 0) {
-        probleme.push(`Bündel ${nr}: Ein Satz ist leer, zu lang oder ohne Quellen`);
+        probleme.push(`Problem ${nr}: Ein Satz ist leer, zu lang oder ohne Quellen`);
         return;
       }
       if (!quellen.every((q) => Number.isInteger(q) && (q as number) >= 1 && (q as number) <= k)) {
-        probleme.push(`Bündel ${nr}: Eine Quelle gehört nicht zum Bündel`);
+        probleme.push(`Problem ${nr}: Eine Quelle gehört nicht zum Problem`);
         return;
       }
       const nummern = [...new Set(quellen as number[])].sort((x, y) => x - y).map((q) => b.beschwerden[q - 1].odiNumber);
@@ -524,14 +524,14 @@ export function pruefeAufbereitungTeil(
   return { fehler: probleme.length ? probleme.slice(0, 4).join('; ') + '.' : null, ergebnisse, fehlend, verworfeneVorschlaege: verworfen };
 }
 
-/** Problemfelder, die in der Freigabe wählbar sind: die eigenen und die von der KI vorgeschlagenen, die in Bündeln vorkommen. */
+/** Problemfelder, die in der Freigabe wählbar sind: die eigenen und die von der KI vorgeschlagenen, die in Problemen vorkommen. */
 export function erlaubteKategorien(buendel: Buendel[], felder: string[]): string[] {
   const liste = [...felder];
   for (const b of buendel) if (!liste.includes(b.kategorie)) liste.push(b.kategorie);
   return liste;
 }
 
-/** Prüft die Entscheidungen des Menschen: jedes Bündel genau einmal, gültiges Problemfeld bei Änderung. */
+/** Prüft die Entscheidungen des Nutzers: jedes Problem genau einmal, gültiges Problemfeld bei Änderung. */
 export function pruefeEntscheidungen(
   buendel: Buendel[],
   entscheidungen: unknown,
@@ -552,8 +552,8 @@ export function pruefeEntscheidungen(
   const ids = new Set(buendel.map((b) => b.id));
   const gesehen = new Set<string>();
   for (const e of liste) {
-    if (!ids.has(e.buendelId)) return { ok: false, fehler: `Unbekanntes Bündel: ${e.buendelId}` };
-    if (gesehen.has(e.buendelId)) return { ok: false, fehler: 'Ein Bündel wurde mehrfach entschieden' };
+    if (!ids.has(e.buendelId)) return { ok: false, fehler: `Unbekanntes Problem: ${e.buendelId}` };
+    if (gesehen.has(e.buendelId)) return { ok: false, fehler: 'Ein Problem wurde mehrfach entschieden' };
     gesehen.add(e.buendelId);
   }
   const offen = [...ids].filter((id) => !gesehen.has(id));
@@ -562,7 +562,7 @@ export function pruefeEntscheidungen(
 }
 
 /**
- * Prüft die Zuordnung ausgeschlossener Beschwerden: jede höchstens einmal, nur bekannte, Ziel ist ein bestätigtes Bündel oder ein neues Bündel
+ * Prüft die Zuordnung ausgeschlossener Beschwerden: jede höchstens einmal, nur bekannte, Ziel ist ein bestätigtes Problem oder ein neues Problem
  * mit Namen und gültigem Problemfeld.
  */
 export function pruefeZuordnungen(
@@ -585,16 +585,16 @@ export function pruefeZuordnungen(
     const ziel = z.ziel as Record<string, unknown> | undefined;
     if (ziel && typeof ziel.buendelId === 'string') {
       const b = buendel.find((x) => x.id === ziel.buendelId);
-      if (!b) return { ok: false, fehler: `Unbekanntes Zielbündel: ${ziel.buendelId}` };
+      if (!b) return { ok: false, fehler: `Unbekanntes Zielproblem: ${ziel.buendelId}` };
       if (entscheidungen.find((e) => e.buendelId === b.id)?.entscheidung !== 'bestaetigt') {
-        return { ok: false, fehler: `Beschwerde ${z.odiNumber} ist einem Bündel zugeordnet, das nicht bestätigt wurde.` };
+        return { ok: false, fehler: `Beschwerde ${z.odiNumber} ist einem Problem zugeordnet, das nicht bestätigt wurde.` };
       }
       liste.push({ odiNumber: z.odiNumber, ziel: { buendelId: b.id } });
     } else if (ziel && typeof ziel.neu === 'object' && ziel.neu !== null) {
       const n = ziel.neu as Record<string, unknown>;
       const label = typeof n.label === 'string' ? n.label.replace(/\s+/g, ' ').trim() : '';
-      if (label.length < 3 || label.length > 80) return { ok: false, fehler: 'Ein neues Bündel braucht einen Namen mit 3 bis 80 Zeichen.' };
-      if (typeof n.kategorie !== 'string' || !erlaubt.includes(n.kategorie)) return { ok: false, fehler: `Ungültiges Problemfeld für das neue Bündel "${label}".` };
+      if (label.length < 3 || label.length > 80) return { ok: false, fehler: 'Ein neues Problem braucht einen Namen mit 3 bis 80 Zeichen.' };
+      if (typeof n.kategorie !== 'string' || !erlaubt.includes(n.kategorie)) return { ok: false, fehler: `Ungültiges Problemfeld für das neue Problem "${label}".` };
       liste.push({ odiNumber: z.odiNumber, ziel: { neu: { label, kategorie: n.kategorie } } });
     } else {
       return { ok: false, fehler: `Beschwerde ${z.odiNumber} hat kein gültiges Ziel.` };
@@ -613,8 +613,8 @@ export function entscheide(buendel: Buendel[], entscheidungen: Entscheidung[], j
 }
 
 /**
- * Wendet Entscheidungen und Zuordnungen an. Zugeordnete Beschwerden werden Teil des bestätigten Bündels (und zählen im Bericht), neue
- * Bündel gelten als vom Menschen bestätigt. Gibt zusätzlich die Beschwerden zurück, die außerhalb geblieben sind.
+ * Wendet Entscheidungen und Zuordnungen an. Zugeordnete Beschwerden werden Teil des bestätigten Problems (und zählen im Bericht), neue
+ * Probleme gelten als vom Nutzer bestätigt. Gibt zusätzlich die Beschwerden zurück, die außerhalb geblieben sind.
  */
 export function wendeFreigabeAn(
   buendel: Buendel[],
@@ -711,7 +711,7 @@ const BERICHT_CSS = `
 
 const MAX_AUSSERHALB_IM_BERICHT = 40;
 
-/** Bericht als eigenständiges HTML-Dokument (druckbar, als PDF speicherbar). Nur bestätigte Bündel, mit dem vom Menschen festgelegten Problemfeld. */
+/** Bericht als eigenständiges HTML-Dokument (druckbar, als PDF speicherbar). Nur bestätigte Probleme, mit dem vom Nutzer festgelegten Problemfeld. */
 export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
   const f = p.fahrzeug;
   const z = p.zusammenfassung;
@@ -729,7 +729,7 @@ export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
             `<tr><td>${i + 1}</td><td>${esc(b.label)}</td><td>${feldName(b)}${b.kategorieGeaendert ? ' <span class="geaendert">(geändert)</span>' : ''}</td><td class="zahl">${b.anzahl}</td><td class="zahl">${b.mitUnfall}</td></tr>`,
         )
         .join('')}</tbody></table>`
-    : '<p>Es wurde kein Bündel bestätigt.</p>';
+    : '<p>Es wurde kein Problem bestätigt.</p>';
 
   const quellenText = (q: number[]) => `<span class="quellen">[${q.map((n) => `NHTSA ${n}`).join(', ')}]</span>`;
   const details = bestaetigt
@@ -746,10 +746,10 @@ export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
       const manuell = new Set(b.manuellHinzu ?? []);
       return `<section class="buendel">
   <header><h3>${i + 1}. ${esc(b.label)}</h3><span class="${b.mitUnfall > 0 ? 'unfall' : 'meta'}">${b.anzahl} ${b.anzahl === 1 ? 'Beschwerde' : 'Beschwerden'}${b.mitUnfall > 0 ? `, davon ${b.mitUnfall} mit Unfall oder Verletzten` : ''}</span></header>
-  <p class="meta">Problemfeld: ${feldName(b)}${b.kategorieGeaendert ? ` <span class="geaendert">(vom Menschen geändert, die KI schlug „${esc(b.urspruenglicheKategorie)}“ vor)</span>` : ''}${b.manuell ? ' <span class="geaendert">(vom Menschen angelegt)</span>' : ''}</p>
+  <p class="meta">Problemfeld: ${feldName(b)}${b.kategorieGeaendert ? ` <span class="geaendert">(vom Nutzer geändert, die KI schlug „${esc(b.urspruenglicheKategorie)}“ vor)</span>` : ''}${b.manuell ? ' <span class="geaendert">(vom Nutzer angelegt)</span>' : ''}</p>
   ${zusammenfassung}
   <ul>${b.beschwerden
-    .map((x) => `<li><span class="nummer">NHTSA ${x.odiNumber}</span> (${esc(tagDe(x.eingegangen))}): ${esc(x.kurzfassung)}${x.unfall || x.verletzte || x.tote ? ' <span class="unfall">Unfall oder Verletzte</span>' : ''}${manuell.has(x.odiNumber) ? ' <span class="geaendert">(vom Menschen zugeordnet)</span>' : ''}</li>`)
+    .map((x) => `<li><span class="nummer">NHTSA ${x.odiNumber}</span> (${esc(tagDe(x.eingegangen))}): ${esc(x.kurzfassung)}${x.unfall || x.verletzte || x.tote ? ' <span class="unfall">Unfall oder Verletzte</span>' : ''}${manuell.has(x.odiNumber) ? ' <span class="geaendert">(vom Nutzer zugeordnet)</span>' : ''}</li>`)
     .join('')}</ul>
   ${rueck}
 </section>`;
@@ -758,7 +758,7 @@ export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
 
   const ausserhalb = p.ausgeschlossen.length
     ? `<h2>Außerhalb unseres Bereichs</h2>
-<p>${p.ausgeschlossen.length} ${p.ausgeschlossen.length === 1 ? 'Beschwerde wurde' : 'Beschwerden wurden'} als nicht zum Cockpit und zur Bedienung gehörig eingeordnet und keinem Bündel zugeordnet.</p>
+<p>${p.ausgeschlossen.length} ${p.ausgeschlossen.length === 1 ? 'Beschwerde wurde' : 'Beschwerden wurden'} als nicht zum Cockpit und zur Bedienung gehörig eingeordnet und keinem Problem zugeordnet.</p>
 <table><thead><tr><th>NHTSA</th><th>Thema laut KI</th></tr></thead><tbody>${p.ausgeschlossen
         .slice(0, MAX_AUSSERHALB_IM_BERICHT)
         .map((a) => `<tr><td class="nummer">${a.odiNumber}</td><td>${esc(a.label)}</td></tr>`)
@@ -779,14 +779,14 @@ export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
 <div class="kopf"><div><div class="firma">Honberg Motors · Cockpit- und HMI-Design</div><h1>Honberg Insight: ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</h1></div><div class="datum">Erstellt am ${esc(datumDe(p.erstellt))}<br>Lauf ${esc(p.runId)}</div></div>
 <p>Auswertung von Fahrerbeschwerden zu Cockpit und Bedienung. Grundlage sind öffentliche Beschwerden der US-Behörde NHTSA, die hier stellvertretend für interne Kundentickets stehen.</p>
 ${cache ? `<div class="hinweis"><strong>Zwischengespeicherte Daten vom ${esc(datumDe(p.quelle.abgerufenAm))}.</strong> Die NHTSA war beim Abruf nicht erreichbar.</div>` : `<p class="meta">Daten frisch bei der NHTSA abgerufen am ${esc(datumDe(p.quelle.abgerufenAm))}.</p>`}
-<div class="kennzahlen">${kennzahl(z.beschwerden, 'Beschwerden geprüft')}${kennzahl(z.imBereich, 'im Bereich Cockpit und HMI')}${kennzahl(z.ausserhalb, 'außerhalb unseres Bereichs')}${kennzahl(z.buendel, 'Bündel gebildet')}${kennzahl(z.bestaetigt, 'Bündel bestätigt')}${kennzahl(z.verworfen, 'Bündel verworfen')}${kennzahl(z.kategorieGeaendert, 'Problemfelder geändert')}${kennzahl(z.zugeordnet, 'Beschwerden vom Menschen zugeordnet')}</div>
-<h2>Freigegebene Bündel</h2>
+<div class="kennzahlen">${kennzahl(z.beschwerden, 'Beschwerden geprüft')}${kennzahl(z.imBereich, 'im Bereich Cockpit und HMI')}${kennzahl(z.ausserhalb, 'außerhalb unseres Bereichs')}${kennzahl(z.buendel, 'Probleme gebildet')}${kennzahl(z.bestaetigt, 'Probleme bestätigt')}${kennzahl(z.verworfen, 'Probleme verworfen')}${kennzahl(z.kategorieGeaendert, 'Problemfelder geändert')}${kennzahl(z.zugeordnet, 'Beschwerden vom Nutzer zugeordnet')}</div>
+<h2>Freigegebene Probleme</h2>
 ${tabelle}
-${bestaetigt.length ? '<h2>Details je Bündel</h2>' : ''}
+${bestaetigt.length ? '<h2>Details je Problem</h2>' : ''}
 ${details}
 ${ausserhalb}
 ${rueckrufListe}
-<div class="fuss">Die Einordnung, die Zusammenfassungen und die Rückruf-Vorschläge stammen von einer KI (${esc(p.modell)}) und wurden bündelweise von einem Menschen freigegeben. Die Quellen hinter jedem Satz sind NHTSA-Beschwerdenummern. Verworfene Bündel und die Einordnung jeder einzelnen Beschwerde stehen im Prüfprotokoll.</div>
+<div class="fuss">Die Einordnung, die Zusammenfassungen und die Rückruf-Vorschläge stammen von einer KI (${esc(p.modell)}) und wurden je Problem von einem Nutzer freigegeben. Die Quellen hinter jedem Satz sind NHTSA-Beschwerdenummern. Verworfene Probleme und die Einordnung jeder einzelnen Beschwerde stehen im Prüfprotokoll.</div>
 </div></body></html>`;
 }
 

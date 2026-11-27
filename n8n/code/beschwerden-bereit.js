@@ -10,7 +10,8 @@ const daten = cache || $('Abruf auswerten').first().json;
 const eingabe = $('Eingabe prüfen').first().json;
 const quelle = { art: cache ? 'cache' : 'live', abgerufenAm: daten.abgerufenAm };
 const n = daten.beschwerden.length;
-const zu = n < eingabe.einstellungen.anzahl ? ' (mehr gibt es zu diesem Fahrzeug nicht)' : '';
+const { anzahl, von, bis } = eingabe.einstellungen;
+const zu = n < anzahl ? (von || bis ? ' (alle aus dem gewählten Zeitraum)' : ' (mehr gibt es zu diesem Fahrzeug nicht)') : '';
 
 return [
   {

@@ -104,7 +104,7 @@
 /* Einstellungen */
 
 .dialog {
-  width: min(40rem, 94vw);
+  width: min(54rem, 94vw);
   max-height: 92dvh;
   padding: 1.2rem 1.4rem;
   border: 1px solid var(--border);
@@ -531,4 +531,214 @@
 
 .begriffe dd {
   margin: 0.25rem 0 0;
+}
+
+/* Entweder Anzahl oder Zeitraum: zwei abgegrenzte Spalten, die nicht gewählte ist ausgegraut */
+
+.entwederOder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.8rem;
+}
+
+.oder {
+  align-self: center;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface-2);
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+
+.wahl {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.wahl[data-aktiv='ja'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.wahlKopf {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.8rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+}
+
+.wahlKopf > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.wahlHaken {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--text-muted);
+  border-radius: 4px;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.wahl[data-aktiv='ja'] .wahlHaken {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.wahlInhalt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.8rem;
+}
+
+.wahl[data-aktiv='nein'] .wahlInhalt {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.kacheln {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.kachel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 4.2rem;
+  padding: 0.4rem;
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.kachel span {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.kachel:hover {
+  border-color: var(--accent);
+}
+
+.kachel[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+@media (max-width: 700px) {
+  .entwederOder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oder {
+    justify-self: center;
+  }
+}
+
+/* Leiste nach dem Durchlauf: eine dezente Zeile */
+
+.leisteZu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Rückruf-Vorschlag: öffnet nur per Klick und schiebt den Inhalt darunter, statt ihn zu verdecken */
+
+.rueckrufBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+button.rueckrufSymbol {
+  background: transparent;
+}
+
+.rueckrufSymbol[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.rueckrufPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 40rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.9rem;
+}
+
+.rueckrufPanel a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Eingeklappte Karten am Ende der Seite */
+
+.klappe > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.klappe > summary::-webkit-details-marker {
+  display: none;
+}
+
+.klappe > summary::before {
+  content: '▶';
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.klappe[open] > summary::before {
+  content: '▼';
+}
+
+.klappe > summary h2 {
+  font-size: 1.1rem;
+}
+
+.klappeInhalt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 0.8rem;
 }

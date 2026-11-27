@@ -14,7 +14,6 @@ import {
   pruefeEinstellungen,
   schaetzeAufwand,
 } from '../gemeinsam/radar';
-import type { Einstellungen } from '../gemeinsam/typen';
 import { grenzen, type Auswahl, type Zeitraum } from './useEinstellungen';
 import styles from './Zusatz.module.css';
 
@@ -29,7 +28,7 @@ const tagDe = (iso: string) => iso.split('-').reverse().join('.');
 const monatDe = (iso: string) => iso.slice(5, 7) + '.' + iso.slice(0, 4);
 
 /** Wie viele Beschwerden die NHTSA im Zeitraum führt (null, solange die Zahlen fehlen). */
-function zaehle(v: Verfuegbar | null, z: Zeitraum): number | null {
+export function zaehle(v: Verfuegbar | null, z: Zeitraum): number | null {
   if (!v) return null;
   const g = grenzen(z);
   return v.tage.filter((t) => (!g.von || t >= g.von) && (!g.bis || t <= g.bis)).length;
@@ -38,13 +37,14 @@ function zaehle(v: Verfuegbar | null, z: Zeitraum): number | null {
 interface Props {
   offen: boolean;
   auswahl: Auswahl;
-  onSpeichern: (einstellungen: Einstellungen, zeitraum: Zeitraum) => void;
+  onSpeichern: (auswahl: Auswahl) => void;
   onSchliessen: () => void;
 }
 
-/** Zeitraum, Menge der Beschwerden und Problemfelder festlegen. Gilt für den nächsten Abruf und wird im Browser gemerkt. */
+/** Menge oder Zeitraum der Beschwerden und die Problemfelder festlegen. Gilt für den nächsten Abruf und wird im Browser gemerkt. */
 export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [art, setArt] = useState<Auswahl['art']>(auswahl.art);
   const [anzahl, setAnzahl] = useState(String(auswahl.einstellungen.anzahl));
   const [felder, setFelder] = useState<string[]>(auswahl.einstellungen.problemfelder);
   const [zeitraum, setZeitraum] = useState<Zeitraum>(auswahl.zeitraum);
@@ -58,6 +58,7 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
       if (dialog.current?.open) dialog.current.close();
       return;
     }
+    setArt(auswahl.art);
     setAnzahl(String(auswahl.einstellungen.anzahl));
     setFelder(auswahl.einstellungen.problemfelder);
     setZeitraum(auswahl.zeitraum);
@@ -76,103 +77,149 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
     };
   }, [offen, auswahl]);
 
-  const g = grenzen(zeitraum);
-  const pruefung = pruefeEinstellungen({ anzahl: Number(anzahl), problemfelder: felder.map((f) => f.trim()), ...g });
+  const nachAnzahl = art === 'anzahl';
   const zahl = Number(anzahl);
+  const gueltigeZahl = Number.isInteger(zahl) && zahl >= MIN_BESCHWERDEN && zahl <= MAX_BESCHWERDEN;
+  const pruefung = pruefeEinstellungen({
+    // Bei „Zeitraum“ spielt die eingetippte Zahl keine Rolle, auch keine ungültige.
+    anzahl: nachAnzahl ? zahl : MAX_BESCHWERDEN,
+    problemfelder: felder.map((f) => f.trim()),
+    ...(nachAnzahl ? {} : grenzen(zeitraum)),
+  });
   const imZeitraum = zaehle(verfuegbar, zeitraum);
-  // Wie viele Beschwerden der Lauf tatsächlich bekommt: die gewählte Menge, höchstens so viele, wie es im Zeitraum gibt.
-  const wirksam = Number.isInteger(zahl) ? (imZeitraum === null ? zahl : Math.min(zahl, imZeitraum)) : 0;
+  // Wie viele Beschwerden der Lauf tatsächlich bekommt
+  const wirksam = nachAnzahl ? (gueltigeZahl ? Math.min(zahl, verfuegbar?.gesamt ?? zahl) : 0) : Math.min(imZeitraum ?? 0, MAX_BESCHWERDEN);
   const gross = wirksam > 100;
-  const leer = imZeitraum === 0;
+  const leer = !nachAnzahl && imZeitraum === 0;
 
-  const option = (z: Zeitraum, name: string) => {
+  /** Eine eckige Auswahlkachel. Ein Klick wählt auch die zugehörige Seite. */
+  const zeitKachel = (z: Zeitraum, name: string, zusatzText?: string) => {
+    const gewaehlt = zeitraum.art === z.art && (z.art !== 'monate' || (zeitraum.art === 'monate' && zeitraum.monate === z.monate));
     const n = zaehle(verfuegbar, z);
     return (
-      <label className={styles.option}>
-        <input
-          type="radio"
-          name="zeitraum"
-          checked={zeitraum.art === z.art && (z.art !== 'monate' || (zeitraum.art === 'monate' && zeitraum.monate === z.monate))}
-          onChange={() => setZeitraum(z)}
-        />
-        <span>
-          {name}
-          {n !== null && <span className={styles.leise}> ({n.toLocaleString('de-DE')} Beschwerden)</span>}
-        </span>
-      </label>
+      <button
+        key={name}
+        type="button"
+        className={styles.kachel}
+        aria-pressed={!nachAnzahl && gewaehlt}
+        onClick={() => {
+          setArt('zeitraum');
+          setZeitraum(z);
+        }}
+      >
+        <strong>{name}</strong>
+        <span>{zusatzText ?? (n === null ? '' : `${n.toLocaleString('de-DE')} Beschw.`)}</span>
+      </button>
     );
   };
+
+  const wahlKopf = (wert: Auswahl['art'], titel: string, text: string) => (
+    <button type="button" role="radio" aria-checked={art === wert} className={styles.wahlKopf} onClick={() => setArt(wert)}>
+      <span className={styles.wahlHaken} aria-hidden="true">{art === wert ? '✓' : ''}</span>
+      <span>
+        <strong>{titel}</strong>
+        <span className={styles.leise}>{text}</span>
+      </span>
+    </button>
+  );
 
   return (
     <dialog ref={dialog} className={styles.dialog} onClose={onSchliessen} onCancel={onSchliessen} aria-labelledby="einst-titel">
       <form
         method="dialog"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (pruefung.ok && !leer) {
-            const { von: _v, bis: _b, ...ohneGrenzen } = pruefung.einstellungen;
-            onSpeichern(ohneGrenzen, zeitraum);
-          }
+          if (!pruefung.ok || leer) return;
+          onSpeichern({
+            ...auswahl,
+            art,
+            zeitraum,
+            einstellungen: { anzahl: gueltigeZahl ? zahl : auswahl.einstellungen.anzahl, problemfelder: pruefung.einstellungen.problemfelder },
+          });
         }}
       >
         <h2 id="einst-titel">Einstellungen</h2>
         <p className={styles.leise}>Gelten für den nächsten Abruf und bleiben in diesem Browser gespeichert.</p>
 
-        <fieldset className={styles.gruppe}>
-          <legend>Zeitraum der Beschwerden</legend>
-          <p className={styles.leise} role="status">
-            {laedt && `Zahlen der NHTSA zu ${fahrzeug.make} ${fahrzeug.model} ${fahrzeug.modelYear} werden geladen …`}
-            {!laedt && verfuegbar && (
-              <>
-                Die NHTSA führt zu {fahrzeug.make} {fahrzeug.model} {fahrzeug.modelYear} insgesamt <strong>{verfuegbar.gesamt.toLocaleString('de-DE')} Beschwerden</strong>
-                {verfuegbar.aeltestes && verfuegbar.neuestes ? `, eingegangen von ${monatDe(verfuegbar.aeltestes)} bis ${monatDe(verfuegbar.neuestes)}` : ''}.
-              </>
-            )}
-            {!laedt && !verfuegbar && 'Die Zahlen der NHTSA sind gerade nicht abrufbar. Die Auswahl funktioniert trotzdem.'}
-          </p>
-          <div className={styles.optionen}>
-            {option({ art: 'alle' }, 'Alle verfügbaren (die neuesten zuerst)')}
-            {ZEITRAUM_MONATE.map((m) => (
-              <div key={m}>{option({ art: 'monate', monate: m }, `Letzte ${m} Monate (seit ${tagDe(monateZurueck(new Date(), m))})`)}</div>
-            ))}
-            {option(zeitraum.art === 'eigen' ? zeitraum : { art: 'eigen', von: monateZurueck(new Date(), 12), bis: new Date().toISOString().slice(0, 10) }, 'Eigener Zeitraum')}
-          </div>
-          {zeitraum.art === 'eigen' && (
-            <div className={styles.zeile}>
+        <p className={styles.leise} role="status">
+          {laedt && `Zahlen der NHTSA zu ${fahrzeug.make} ${fahrzeug.model} ${fahrzeug.modelYear} werden geladen …`}
+          {!laedt && verfuegbar && (
+            <>
+              Die NHTSA führt zu {fahrzeug.make} {fahrzeug.model} {fahrzeug.modelYear} insgesamt <strong>{verfuegbar.gesamt.toLocaleString('de-DE')} Beschwerden</strong>
+              {verfuegbar.aeltestes && verfuegbar.neuestes ? `, eingegangen von ${monatDe(verfuegbar.aeltestes)} bis ${monatDe(verfuegbar.neuestes)}` : ''}.
+            </>
+          )}
+          {!laedt && !verfuegbar && 'Die Zahlen der NHTSA sind gerade nicht abrufbar. Die Auswahl funktioniert trotzdem.'}
+        </p>
+
+        <div className={styles.entwederOder} role="radiogroup" aria-label="Welche Beschwerden: entweder nach Anzahl oder nach Zeitraum">
+          <section className={styles.wahl} data-aktiv={nachAnzahl ? 'ja' : 'nein'}>
+            {wahlKopf('anzahl', 'Nach Anzahl', 'Die neuesten Beschwerden')}
+            <div className={styles.wahlInhalt}>
+              <div className={styles.kacheln}>
+                {ANZAHL_STUFEN.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={styles.kachel}
+                    aria-pressed={nachAnzahl && zahl === n}
+                    onClick={() => {
+                      setArt('anzahl');
+                      setAnzahl(String(n));
+                    }}
+                  >
+                    <strong>{n}</strong>
+                  </button>
+                ))}
+              </div>
               <label className={styles.feld}>
-                <span>von</span>
-                <input type="date" value={zeitraum.von} max={zeitraum.bis} onChange={(e) => e.target.value && setZeitraum({ ...zeitraum, von: e.target.value })} />
-              </label>
-              <label className={styles.feld}>
-                <span>bis</span>
-                <input type="date" value={zeitraum.bis} min={zeitraum.von} onChange={(e) => e.target.value && setZeitraum({ ...zeitraum, bis: e.target.value })} />
+                <span>oder eigene Zahl ({MIN_BESCHWERDEN} bis {MAX_BESCHWERDEN})</span>
+                <input type="number" min={MIN_BESCHWERDEN} max={MAX_BESCHWERDEN} step={1} value={anzahl} onFocus={() => setArt('anzahl')} onChange={(e) => setAnzahl(e.target.value)} inputMode="numeric" />
               </label>
             </div>
-          )}
-          {leer && <p className={styles.fehlerText}>In diesem Zeitraum hat die NHTSA keine Beschwerden. Bitte einen größeren Zeitraum wählen.</p>}
-        </fieldset>
+          </section>
 
-        <fieldset className={styles.gruppe}>
-          <legend>Menge der Beschwerden</legend>
-          <div className={styles.stufen} role="group" aria-label="Feste Mengen">
-            {ANZAHL_STUFEN.map((n) => (
-              <button key={n} type="button" className={styles.stufe} aria-pressed={Number(anzahl) === n} onClick={() => setAnzahl(String(n))}>
-                {n}
-              </button>
-            ))}
-          </div>
-          <label className={styles.feld}>
-            <span>oder eigene Zahl ({MIN_BESCHWERDEN} bis {MAX_BESCHWERDEN})</span>
-            <input type="number" min={MIN_BESCHWERDEN} max={MAX_BESCHWERDEN} step={1} value={anzahl} onChange={(e) => setAnzahl(e.target.value)} inputMode="numeric" />
-          </label>
-          {Number.isInteger(zahl) && zahl >= MIN_BESCHWERDEN && zahl <= MAX_BESCHWERDEN && !leer && (
-            <p className={gross ? styles.warnung : styles.leise} role="status">
-              {imZeitraum !== null && imZeitraum < zahl ? `Im gewählten Zeitraum gibt es nur ${imZeitraum.toLocaleString('de-DE')} Beschwerden, genutzt werden alle. ` : ''}
-              {gross ? 'Achtung: ' : ''}
-              {aufwandText(wirksam)}.{gross ? ' Der Lauf macht zwischen den Aufrufen kurze Pausen, damit die Minutengrenze hält. Mehrere große Läufe am Tag können das Tageslimit aufbrauchen.' : ''}
-            </p>
-          )}
-        </fieldset>
+          <span className={styles.oder} aria-hidden="true">oder</span>
+
+          <section className={styles.wahl} data-aktiv={nachAnzahl ? 'nein' : 'ja'}>
+            {wahlKopf('zeitraum', 'Nach Zeitraum', `Alle aus dieser Zeit, höchstens ${MAX_BESCHWERDEN}`)}
+            <div className={styles.wahlInhalt}>
+              <div className={styles.kacheln}>
+                {zeitKachel({ art: 'alle' }, 'Alle')}
+                {ZEITRAUM_MONATE.map((m) => zeitKachel({ art: 'monate', monate: m }, `${m} Monate`))}
+                {zeitKachel(
+                  zeitraum.art === 'eigen' ? zeitraum : { art: 'eigen', von: monateZurueck(new Date(), 12), bis: new Date().toISOString().slice(0, 10) },
+                  'Eigener',
+                  zeitraum.art === 'eigen' ? undefined : 'von … bis',
+                )}
+              </div>
+              {zeitraum.art === 'monate' && !nachAnzahl && <p className={styles.leise}>Seit {tagDe(monateZurueck(new Date(), zeitraum.monate))}</p>}
+              {zeitraum.art === 'eigen' && !nachAnzahl && (
+                <div className={styles.zeile}>
+                  <label className={styles.feld}>
+                    <span>von</span>
+                    <input type="date" value={zeitraum.von} max={zeitraum.bis} onChange={(e) => e.target.value && setZeitraum({ ...zeitraum, von: e.target.value })} />
+                  </label>
+                  <label className={styles.feld}>
+                    <span>bis</span>
+                    <input type="date" value={zeitraum.bis} min={zeitraum.von} onChange={(e) => e.target.value && setZeitraum({ ...zeitraum, bis: e.target.value })} />
+                  </label>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {leer && <p className={styles.fehlerText}>In diesem Zeitraum hat die NHTSA keine Beschwerden. Bitte einen größeren Zeitraum wählen.</p>}
+        {wirksam > 0 && (
+          <p className={gross ? styles.warnung : styles.leise} role="status">
+            {nachAnzahl && verfuegbar && verfuegbar.gesamt < zahl ? `Es gibt nur ${verfuegbar.gesamt.toLocaleString('de-DE')} Beschwerden, genutzt werden alle. ` : ''}
+            {!nachAnzahl && imZeitraum !== null && imZeitraum > MAX_BESCHWERDEN ? `Im Zeitraum liegen ${imZeitraum.toLocaleString('de-DE')} Beschwerden, genutzt werden die neuesten ${MAX_BESCHWERDEN}. ` : ''}
+            {gross ? 'Achtung: ' : ''}
+            {wirksam.toLocaleString('de-DE')} Beschwerden, {aufwandText(wirksam)}.{gross ? ' Der Lauf macht zwischen den Aufrufen kurze Pausen, damit die Minutengrenze hält. Mehrere große Läufe am Tag können das Tageslimit aufbrauchen.' : ''}
+          </p>
+        )}
 
         <fieldset className={styles.gruppe}>
           <legend>Problemfelder (höchstens {MAX_PROBLEMFELDER})</legend>

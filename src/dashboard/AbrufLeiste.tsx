@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { FAHRZEUGE } from '../gemeinsam/radar';
+import { holeVerfuegbar } from '../api/client';
+import { FAHRZEUGE, MAX_BESCHWERDEN } from '../gemeinsam/radar';
 import type { Einstellungen, Fahrzeug } from '../gemeinsam/typen';
-import { EinstellungenDialog, aufwandText } from './EinstellungenDialog';
+import { EinstellungenDialog, aufwandText, zaehle } from './EinstellungenDialog';
 import { fuerStart, zeitraumText, type Auswahl } from './useEinstellungen';
 import styles from './Dashboard.module.css';
 import zusatz from './Zusatz.module.css';
@@ -18,20 +19,55 @@ interface Props {
   aktiv: boolean;
   fehler: string | null;
   onAbrufen: (fahrzeug: Fahrzeug, einstellungen: Einstellungen) => void;
+  /** Nach dem Durchlauf schrumpft die Leiste auf eine Zeile. */
+  offen: boolean;
+  /** Ob sie sich (wieder) einklappen lässt */
+  einklappbar: boolean;
+  onOffen: (offen: boolean) => void;
 }
 
 /** Auswahl des Fahrzeugs (feste Liste), Einstellungen und Knopf „Neue Beschwerden abrufen“. */
-export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbrufen }: Props) {
+export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbrufen, offen, einklappbar, onOffen }: Props) {
   const laeuft = startet || aktiv;
   const [dialog, setDialog] = useState(false);
-  const [rueckfrage, setRueckfrage] = useState(false);
+  // Rückfrage vor großen Läufen: die Zahl der Beschwerden, oder „unbekannt“, wenn die NHTSA keine Zahlen liefert
+  const [rueckfrage, setRueckfrage] = useState<number | 'unbekannt' | null>(null);
+  const [prueft, setPrueft] = useState(false);
   const { anzahl, problemfelder } = auswahl.einstellungen;
   const fahrzeug = FAHRZEUGE[auswahl.fahrzeug];
 
   const los = () => {
-    setRueckfrage(false);
+    setRueckfrage(null);
     onAbrufen(fahrzeug, fuerStart(auswahl));
   };
+
+  const pruefeUndStarte = async () => {
+    let menge: number | null = anzahl;
+    if (auswahl.art === 'zeitraum') {
+      setPrueft(true);
+      const n = zaehle(await holeVerfuegbar(auswahl.fahrzeug), auswahl.zeitraum);
+      setPrueft(false);
+      menge = n === null ? null : Math.min(n, MAX_BESCHWERDEN);
+    }
+    if (menge === null) setRueckfrage('unbekannt');
+    else if (menge > WARN_AB) setRueckfrage(menge);
+    else los();
+  };
+
+  const mengeText = auswahl.art === 'anzahl' ? `die neuesten ${anzahl} Beschwerden` : `alle Beschwerden ${zeitraumText(auswahl.zeitraum)} (höchstens ${MAX_BESCHWERDEN})`;
+
+  if (!offen) {
+    return (
+      <section className={zusatz.leisteZu} aria-label="Beschwerden abrufen (eingeklappt)">
+        <span>
+          {bezeichnung(fahrzeug)} · {mengeText} · {problemfelder.length} Problemfelder
+        </span>
+        <button type="button" className={zusatz.klein} onClick={() => onOffen(true)} aria-expanded="false">
+          Fahrzeug und Einstellungen anzeigen
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className={styles.abruf} aria-label="Beschwerden abrufen">
@@ -55,27 +91,35 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
       <button
         type="button"
         className={styles.knopfHaupt}
-        disabled={laeuft}
-        onClick={() => {
-          if (anzahl > WARN_AB) setRueckfrage(true);
-          else los();
-        }}
+        disabled={laeuft || prueft}
+        onClick={() => void pruefeUndStarte()}
       >
-        {startet ? 'Wird gestartet …' : aktiv ? 'Lauf aktiv …' : 'Neue Beschwerden abrufen'}
+        {startet ? 'Wird gestartet …' : prueft ? 'Menge wird geprüft …' : aktiv ? 'Lauf aktiv …' : 'Neue Beschwerden abrufen'}
       </button>
+      {einklappbar && (
+        <button type="button" className={zusatz.klein} onClick={() => onOffen(false)} aria-expanded="true">
+          Einklappen
+        </button>
+      )}
       <p className={styles.leise}>
-        Bis zu {anzahl} Beschwerden {zeitraumText(auswahl.zeitraum)} der US-Behörde NHTSA stehen hier stellvertretend für interne Kundentickets, {problemfelder.length} Problemfelder. Zu ändern unter „Einstellungen“.
+        Ausgewertet werden {mengeText} der US-Behörde NHTSA, stellvertretend für interne Kundentickets, mit {problemfelder.length} Problemfeldern. Zu ändern unter „Einstellungen“.
       </p>
-      {rueckfrage && !laeuft && (
+      {rueckfrage !== null && !laeuft && (
         <div className={zusatz.rueckfrage} role="alertdialog" aria-label="Große Menge bestätigen">
           <p>
-            <strong>{anzahl} Beschwerden sind eine große Menge:</strong> {aufwandText(anzahl)}. Der Lauf macht kurze Pausen zwischen den Aufrufen. Mehrere große Läufe am Tag können das Tageslimit der kostenlosen Stufe aufbrauchen.
+            {rueckfrage === 'unbekannt' ? (
+              <strong>Die Zahl der Beschwerden in diesem Zeitraum ist gerade nicht abrufbar. Es können bis zu {MAX_BESCHWERDEN} sein: {aufwandText(MAX_BESCHWERDEN)}.</strong>
+            ) : (
+              <>
+                <strong>{rueckfrage} Beschwerden sind eine große Menge:</strong> {aufwandText(rueckfrage)}.
+              </>
+            )} Der Lauf macht kurze Pausen zwischen den Aufrufen. Mehrere große Läufe am Tag können das Tageslimit der kostenlosen Stufe aufbrauchen.
           </p>
           <div className={zusatz.zeile}>
             <button type="button" className={styles.knopfHaupt} onClick={los}>
               Trotzdem starten
             </button>
-            <button type="button" className={zusatz.knopfLeise} onClick={() => setRueckfrage(false)}>
+            <button type="button" className={zusatz.knopfLeise} onClick={() => setRueckfrage(null)}>
               Abbrechen
             </button>
           </div>
@@ -89,8 +133,9 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
       <EinstellungenDialog
         offen={dialog}
         auswahl={auswahl}
-        onSpeichern={(e, z) => {
-          onAuswahl({ ...auswahl, einstellungen: e, zeitraum: z });
+        onSpeichern={(neu) => {
+          onAuswahl(neu);
+          setRueckfrage(null);
           setDialog(false);
         }}
         onSchliessen={() => setDialog(false)}
