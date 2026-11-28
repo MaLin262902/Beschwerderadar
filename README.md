@@ -104,7 +104,7 @@ Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, H
 - Die gefundenen Probleme liegen in einer eingeklappten Leiste. Sie pulsiert, sobald geprüft werden kann; ein Klick klappt alle aus.
 - Rückruf-Vorschläge öffnen per Klick. Rückrufe und „Außerhalb unseres Bereichs“ sind am Ende eingeklappt.
 - **„Freigabe abschließen“** springt zum nächsten offenen Problem, bis alle entschieden sind.
-- **Fachbegriffe** zeigt nur Begriffe, die in der aktuellen Auswertung vorkommen.
+- **Fachbegriffe** zeigt ohne Suchwort nur Begriffe, die in der aktuellen Auswertung vorkommen. Die Suche dort geht immer über alle gespeicherten Begriffe, auch vor der ersten Auswertung.
 
 ## Einstellungen im Dashboard
 
