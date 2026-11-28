@@ -111,13 +111,23 @@ Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, H
 - **Entweder nach Anzahl oder nach Zeitraum:** „Anzahl“ nimmt die neuesten N Beschwerden (feste Stufen 25 bis 1000 oder eigene Zahl ab 10). „Zeitraum“ nimmt alle Beschwerden
   aus der Zeit (alle, 3, 6, 12, 24 Monate oder eigener Zeitraum), höchstens 1000. Die nicht gewählte Seite ist ausgegraut. Ab 100 Beschwerden fragt das Dashboard vor dem Start nach.
 - **Problemfelder:** bis zu zehn, frei benennbar. Die Einstellungen bleiben im Browser der jeweiligen Person gespeichert.
+  Über **„Einstellungen“** unter der Liste legt man den eigenen Standard fest, den „Standard wiederherstellen“ lädt (ebenfalls je Browser).
+  Der Messmodus nutzt weiter die ursprüngliche Vorgabe aus `src/gemeinsam/radar.ts`.
 - **Fahrzeug:** nur die feste Auswahl (die sechs Fahrzeuge der Liste in `src/gemeinsam/radar.ts`).
 - **Erneut versuchen:** erscheint bei einem fehlgeschlagenen Lauf und startet ihn mit denselben Einstellungen.
 
 ## Mit einem Doppelklick starten (ohne VS Code)
 
-`Insight-starten.cmd` im Projektordner öffnet drei Fenster (n8n, Dashboard mit Passwort, Internet-Tunnel). Die Adresse des Tunnels steht im dritten Fenster.
-Zum Beenden die Fenster schließen. Voraussetzung ist die einmalige Installation oben und der importierte Workflow.
+Doppelklick auf `Insight-starten.cmd` im Projektordner. Es öffnet sich **ein Fenster**, das n8n, Dashboard und Internet-Tunnel im Hintergrund startet
+und danach **Link und Passwort** anzeigt.
+
+- **K** kopiert Link und Passwort, **Q** beendet alles. Das Schließen des Fensters beendet ebenfalls alles.
+- Reißt der Tunnel ab (zum Beispiel nach dem Ruhezustand), startet das Fenster ihn neu und zeigt den **neuen Link**.
+- Läuft schon eine Instanz, fragt das Fenster nach, bevor es sie ersetzt.
+- Die Meldungen der Programme stehen in `logs\`.
+- Ohne `DASHBOARD_PASSWORT` in `.env` wird kein Internet-Link geöffnet.
+
+Voraussetzung ist die einmalige Installation oben und der importierte Workflow.
 
 ## Für die Gruppe über einen Link erreichbar (kostenlos, läuft auf einem Rechner)
 

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ANZAHL_STANDARD, FAHRZEUGE, MAX_BESCHWERDEN, STANDARD_PROBLEMFELDER, monateZurueck, pruefeEinstellungen, ZEITRAUM_MONATE } from '../gemeinsam/radar';
+import { ANZAHL_STANDARD, FAHRZEUGE, MAX_BESCHWERDEN, STANDARD_PROBLEMFELDER, monateZurueck, pruefeEinstellungen, pruefeProblemfelder, ZEITRAUM_MONATE } from '../gemeinsam/radar';
 import type { Einstellungen } from '../gemeinsam/typen';
 
 const SCHLUESSEL = 'beschwerde-radar-einstellungen-v2';
@@ -17,7 +17,28 @@ export interface Auswahl {
   zeitraum: Zeitraum;
 }
 
-const STANDARD: Auswahl = { fahrzeug: 0, einstellungen: { anzahl: ANZAHL_STANDARD, problemfelder: STANDARD_PROBLEMFELDER }, art: 'anzahl', zeitraum: { art: 'alle' } };
+const STANDARDFELDER = 'honberg-insight-standardfelder';
+
+/** Die in diesem Browser festgelegten Standard-Problemfelder, sonst die ursprüngliche Vorgabe. */
+export function leseStandardfelder(): string[] {
+  try {
+    const geprueft = pruefeProblemfelder(JSON.parse(window.localStorage.getItem(STANDARDFELDER) ?? 'null'));
+    if (geprueft.ok) return geprueft.problemfelder;
+  } catch {
+    /* kein gültiger Eintrag */
+  }
+  return STANDARD_PROBLEMFELDER;
+}
+
+export function merkeStandardfelder(felder: string[]) {
+  try {
+    window.localStorage.setItem(STANDARDFELDER, JSON.stringify(felder));
+  } catch {
+    /* ohne Speicher gilt der Standard nur, solange der Dialog offen ist */
+  }
+}
+
+const standardAuswahl = (): Auswahl => ({ fahrzeug: 0, einstellungen: { anzahl: ANZAHL_STANDARD, problemfelder: leseStandardfelder() }, art: 'anzahl', zeitraum: { art: 'alle' } });
 
 const istTag = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(x));
 
@@ -39,7 +60,7 @@ function lese(): Auswahl {
   } catch {
     /* kein gültiger Eintrag */
   }
-  return STANDARD;
+  return standardAuswahl();
 }
 
 /** Die Grenzen des Zeitraums als Tage, so wie der Workflow sie bekommt. */
@@ -70,5 +91,5 @@ export function useEinstellungen() {
       /* ohne Speicher gilt die Einstellung bis zum Neuladen */
     }
   }, []);
-  return { auswahl, aendere, standard: STANDARD };
+  return { auswahl, aendere };
 }

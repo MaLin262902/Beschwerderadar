@@ -111,10 +111,15 @@ export function invertixServer(optionen: ServerOptionen): Plugin {
               if (!r.ok) return antworten(res, 200, { erreichbar: false, workflowBereit: null, ...zusatz });
               // Im Testmodus ist der Webhook nur nach "Execute workflow" im Editor registriert, das lässt sich nicht vorab prüfen.
               if (optionen.webhookPfad !== 'webhook') return antworten(res, 200, { erreichbar: true, workflowBereit: null, ...zusatz });
-              // Ein GET auf einen nur für POST registrierten Webhook antwortet anders als auf einen unbekannten Pfad.
-              const w = await fetch(new URL('/webhook/beschwerde-radar', n8n), { signal: AbortSignal.timeout(2000) });
-              const text = await w.text();
-              return antworten(res, 200, { erreichbar: true, workflowBereit: text.includes('not registered for GET'), ...zusatz });
+              // Die Vorab-Anfrage (OPTIONS) nennt die Methoden eines registrierten Webhooks. Anders als ein GET startet sie nichts
+              // und füllt das Protokoll von n8n nicht mit Fehlermeldungen.
+              const w = await fetch(new URL('/webhook/beschwerde-radar', n8n), {
+                method: 'OPTIONS',
+                headers: { Origin: optionen.callbackBasis, 'Access-Control-Request-Method': 'POST' },
+                signal: AbortSignal.timeout(2000),
+              });
+              const methoden = w.headers.get('access-control-allow-methods') ?? '';
+              return antworten(res, 200, { erreichbar: true, workflowBereit: w.ok && methoden.includes('POST'), ...zusatz });
             } catch {
               return antworten(res, 200, { erreichbar: false, workflowBereit: null, ...zusatz });
             }

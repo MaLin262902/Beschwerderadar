@@ -10,3 +10,4 @@ messung/auswertung.md
 cache/*
 !cache/.gitkeep
 tools/
+logs/
