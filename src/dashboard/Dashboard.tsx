@@ -189,7 +189,7 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
         fehler={startFehler}
         onAbrufen={abrufen}
         offen={leisteOffen}
-        einklappbar={durchlaufFertig}
+        fertig={durchlaufFertig}
         onOffen={setLeisteOffen}
       />
 
