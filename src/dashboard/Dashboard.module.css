@@ -103,7 +103,7 @@
 .schritt[data-status='fertig'] .schrittNr {
   border-color: var(--korrekt);
   background: var(--korrekt);
-  color: #08140e;
+  color: var(--korrekt-text);
 }
 
 .schritt[data-status='fertig'] .schrittStatus {
@@ -296,7 +296,7 @@
 .knopfBestaetigen[aria-pressed='true'] {
   background: var(--korrekt);
   border-color: var(--korrekt);
-  color: #08140e;
+  color: var(--korrekt-text);
 }
 
 .knopfVerwerfen[aria-pressed='true'] {

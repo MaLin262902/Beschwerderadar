@@ -7,6 +7,12 @@
     <meta name="theme-color" content="#0d1014" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Honberg Insight</title>
+    <script>
+      // Gemerkten Tagmodus vor dem ersten Zeichnen setzen (Voreinstellung: Nacht). Gleicher Schlüssel wie in DesignSchalter.tsx.
+      try {
+        if (localStorage.getItem('honberg-insight-design') === 'hell') document.documentElement.dataset.theme = 'hell';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

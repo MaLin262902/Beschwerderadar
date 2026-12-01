@@ -15,7 +15,7 @@ import {
   pruefeProblemfelder,
   schaetzeAufwand,
 } from '../gemeinsam/radar';
-import { grenzen, leseStandardfelder, merkeStandardfelder, type Auswahl, type Zeitraum } from './useEinstellungen';
+import { grenzen, type Auswahl, type Zeitraum } from './useEinstellungen';
 import styles from './Zusatz.module.css';
 
 /** Text zur Schätzung, die vor dem Start und im Dialog steht. */
@@ -57,11 +57,13 @@ interface Props {
   offen: boolean;
   auswahl: Auswahl;
   onSpeichern: (auswahl: Auswahl) => void;
+  /** Die Problemfelder wurden angepasst: Sie werden sofort gespeichert, der Dialog bleibt offen. */
+  onFelder: (felder: string[]) => void;
   onSchliessen: () => void;
 }
 
 /** Menge oder Zeitraum der Beschwerden und die Problemfelder festlegen. Gilt für den nächsten Abruf und wird im Browser gemerkt. */
-export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen }: Props) {
+export function EinstellungenDialog({ offen, auswahl, onSpeichern, onFelder, onSchliessen }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [art, setArt] = useState<Auswahl['art']>(auswahl.art);
   const [anzahl, setAnzahl] = useState(String(auswahl.einstellungen.anzahl));
@@ -69,8 +71,7 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
   const [zeitraum, setZeitraum] = useState<Zeitraum>(auswahl.zeitraum);
   const [verfuegbar, setVerfuegbar] = useState<Verfuegbar | null>(null);
   const [laedt, setLaedt] = useState(false);
-  // Standard-Problemfelder: der gespeicherte Stand, der Entwurf in der Unteransicht (null: Hauptansicht) und die Rückmeldung
-  const [standard, setStandard] = useState<string[]>(leseStandardfelder);
+  // Problemfelder anpassen: der Entwurf in der Unteransicht (null: Hauptansicht) und die Rückmeldung nach dem Speichern
   const [entwurf, setEntwurf] = useState<string[] | null>(null);
   const [hinweis, setHinweis] = useState('');
   const zahnrad = useRef<HTMLButtonElement>(null);
@@ -87,7 +88,6 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
     setAnzahl(String(auswahl.einstellungen.anzahl));
     setFelder(auswahl.einstellungen.problemfelder);
     setZeitraum(auswahl.zeitraum);
-    setStandard(leseStandardfelder());
     setEntwurf(null);
     setHinweis('');
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -103,7 +103,8 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
     return () => {
       aktiv = false;
     };
-  }, [offen, auswahl]);
+    // Nur beim Öffnen: Das sofortige Speichern der Problemfelder darf die übrigen Eingaben nicht zurücksetzen.
+  }, [offen]);
 
   // Beim Wechsel der Ansicht den Fokus im Dialog halten: ins erste Feld, zurück auf den Knopf „Einstellungen“.
   const unteransicht = entwurf !== null;
@@ -130,19 +131,12 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
 
   const entwurfPruefung = entwurf ? pruefeProblemfelder(entwurf.map((f) => f.trim())) : null;
 
-  const speichereStandard = () => {
+  const speichereFelder = () => {
     if (!entwurfPruefung?.ok) return;
     const neu = entwurfPruefung.problemfelder;
-    // Stand die Liste noch auf dem alten Standard, zieht sie mit. Eigene Änderungen bleiben unangetastet.
-    const mitziehen = gleich(felder, standard);
-    merkeStandardfelder(neu);
-    setStandard(neu);
-    if (mitziehen) setFelder(neu);
-    setHinweis(
-      mitziehen
-        ? 'Standard gespeichert und in die Liste übernommen. Mit „Speichern“ gilt die Liste für den nächsten Abruf.'
-        : 'Standard gespeichert. Mit „Standard wiederherstellen“ übernehmen Sie ihn in die Liste.',
-    );
+    setFelder(neu);
+    onFelder(neu);
+    setHinweis(`✓ ${neu.length} Problemfelder gespeichert. Sie gelten ab sofort für neue Auswertungen.`);
     setEntwurf(null);
   };
 
@@ -197,7 +191,7 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (entwurf) return speichereStandard();
+          if (entwurf) return speichereFelder();
           if (!pruefung.ok || leer) return;
           onSpeichern({
             ...auswahl,
@@ -209,22 +203,19 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
       >
         {entwurf ? (
           <>
-            <h2 id="einst-titel">Standard-Problemfelder</h2>
-            <p className={styles.leise}>
-              Dieser Standard bleibt in diesem Browser gespeichert. „Standard wiederherstellen“ setzt die Liste der Einstellungen auf diese Felder zurück.
-            </p>
+            <h2 id="einst-titel">Problemfelder anpassen</h2>
+            <p className={styles.leise}>Umbenennen, entfernen oder neue hinzufügen. Nach „Speichern“ gilt diese Liste für neue Auswertungen in diesem Browser.</p>
             <fieldset className={styles.gruppe}>
-              <legend>Standard (höchstens {MAX_PROBLEMFELDER})</legend>
+              <legend>
+                Problemfelder ({entwurf.length} von {MAX_PROBLEMFELDER})
+              </legend>
               <FelderListe felder={entwurf} onFelder={setEntwurf} />
               <div className={styles.zeile}>
                 <button type="button" className={styles.klein} onClick={() => setEntwurf([...entwurf, ''])} disabled={entwurf.length >= MAX_PROBLEMFELDER}>
                   Problemfeld hinzufügen
                 </button>
-                <button type="button" className={styles.klein} onClick={() => setEntwurf(felder)}>
-                  Aktuelle Liste übernehmen
-                </button>
-                <button type="button" className={styles.klein} onClick={() => setEntwurf(STANDARD_PROBLEMFELDER)}>
-                  Ursprüngliche Vorgabe laden
+                <button type="button" className={styles.klein} onClick={() => setEntwurf(STANDARD_PROBLEMFELDER)} disabled={gleich(entwurf, STANDARD_PROBLEMFELDER)}>
+                  {gleich(entwurf, STANDARD_PROBLEMFELDER) ? 'Entspricht der ursprünglichen Vorgabe' : 'Ursprüngliche Vorgabe laden'}
                 </button>
               </div>
             </fieldset>
@@ -235,10 +226,10 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
             )}
             <div className={styles.dialogFuss}>
               <button type="button" className={styles.knopfLeise} onClick={() => setEntwurf(null)}>
-                Zurück
+                Zurück ohne Speichern
               </button>
               <button type="submit" className={styles.knopfHaupt} disabled={!entwurfPruefung?.ok}>
-                Als Standard speichern
+                Problemfelder speichern
               </button>
             </div>
           </>
@@ -325,31 +316,30 @@ export function EinstellungenDialog({ offen, auswahl, onSpeichern, onSchliessen 
             )}
 
             <fieldset className={styles.gruppe}>
-              <legend>Problemfelder (höchstens {MAX_PROBLEMFELDER})</legend>
+              <legend>
+                Problemfelder ({felder.length} von {MAX_PROBLEMFELDER})
+              </legend>
               <p className={styles.leise}>In diese Felder ordnet die KI die Beschwerden ein. Fehlt ein passendes, darf sie ein neues vorschlagen. Der Vorschlag wird bei der Freigabe angezeigt und von Ihnen bestätigt.</p>
-              <FelderListe felder={felder} onFelder={setFelder} />
+              <ul className={styles.feldMarken}>
+                {felder.map((feld) => (
+                  <li key={feld}>{feld}</li>
+                ))}
+              </ul>
               <div className={styles.zeile}>
-                <button type="button" className={styles.klein} onClick={() => setFelder([...felder, ''])} disabled={felder.length >= MAX_PROBLEMFELDER}>
-                  Problemfeld hinzufügen
-                </button>
-                <button type="button" className={styles.klein} onClick={() => setFelder(standard)}>
-                  Standard wiederherstellen
-                </button>
                 <button
                   ref={zahnrad}
                   type="button"
-                  className={styles.klein}
-                  title="Standard-Problemfelder festlegen"
+                  className={styles.knopfLeise}
                   onClick={() => {
                     setHinweis('');
-                    setEntwurf(standard);
+                    setEntwurf(felder);
                   }}
                 >
-                  <span aria-hidden="true">⚙ </span>Einstellungen
+                  <span aria-hidden="true">⚙ </span>Problemfelder anpassen
                 </button>
               </div>
               {hinweis && (
-                <p className={styles.leise} role="status">
+                <p className={styles.erfolg} role="status">
                   {hinweis}
                 </p>
               )}

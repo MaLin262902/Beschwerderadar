@@ -23,11 +23,13 @@ interface Props {
   offen: boolean;
   /** Der Durchlauf ist abgeschlossen: Die Leiste zeigt nur noch an und lässt sich (wieder) einklappen. */
   fertig: boolean;
+  /** Zahl der Problemfelder, mit denen der aktuelle Lauf gestartet wurde */
+  genutzteFelder?: number;
   onOffen: (offen: boolean) => void;
 }
 
 /** Auswahl des Fahrzeugs (feste Liste), Einstellungen und Knopf „Neue Beschwerden abrufen“. */
-export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbrufen, offen, fertig, onOffen }: Props) {
+export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbrufen, offen, fertig, genutzteFelder, onOffen }: Props) {
   const laeuft = startet || aktiv;
   // Nach dem Durchlauf geht es nur noch oben über „Neue Auswertung“ weiter.
   const gesperrt = laeuft || fertig;
@@ -37,6 +39,8 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
   const [prueft, setPrueft] = useState(false);
   const { anzahl, problemfelder } = auswahl.einstellungen;
   const fahrzeug = FAHRZEUGE[auswahl.fahrzeug];
+  // Nach dem Durchlauf zählt, womit gelaufen wurde, auch wenn inzwischen ein Feld dazugekommen ist.
+  const anzahlFelder = fertig ? (genutzteFelder ?? problemfelder.length) : problemfelder.length;
 
   const los = () => {
     setRueckfrage(null);
@@ -62,7 +66,7 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
     return (
       <section className={zusatz.leisteZu} aria-label="Beschwerden abrufen (eingeklappt)">
         <span>
-          {bezeichnung(fahrzeug)} · {mengeText} · {problemfelder.length} Problemfelder
+          {bezeichnung(fahrzeug)} · {mengeText} · {anzahlFelder} Problemfelder
         </span>
         <button type="button" className={zusatz.klein} onClick={() => onOffen(true)} aria-expanded="false">
           Fahrzeug und Einstellungen anzeigen
@@ -101,7 +105,7 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
         </button>
       )}
       <p className={styles.leise}>
-        {fertig ? 'Ausgewertet wurden' : 'Ausgewertet werden'} {mengeText} der US-Behörde NHTSA, stellvertretend für interne Kundentickets, mit {problemfelder.length} Problemfeldern.{' '}
+        {fertig ? 'Ausgewertet wurden' : 'Ausgewertet werden'} {mengeText} der US-Behörde NHTSA, stellvertretend für interne Kundentickets, mit {anzahlFelder} Problemfeldern.{' '}
         {fertig ? 'Für eine andere Auswahl oben „Neue Auswertung“ wählen.' : 'Zu ändern unter „Einstellungen“.'}
       </p>
       {rueckfrage !== null && !gesperrt && (
@@ -138,6 +142,7 @@ export function AbrufLeiste({ auswahl, onAuswahl, startet, aktiv, fehler, onAbru
           setRueckfrage(null);
           setDialog(false);
         }}
+        onFelder={(neu) => onAuswahl({ ...auswahl, einstellungen: { ...auswahl.einstellungen, problemfelder: neu } })}
         onSchliessen={() => setDialog(false)}
       />
     </section>

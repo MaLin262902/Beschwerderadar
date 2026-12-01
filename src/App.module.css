@@ -19,8 +19,27 @@
 
 .marke {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.1rem;
   margin-right: auto;
+}
+
+/* Das Logo ist eine Maske: So bekommt es im Tag- und im Nachtmodus die passende Farbe. */
+.logo {
+  display: block;
+  width: 11.5rem;
+  aspect-ratio: 788 / 172;
+  background: var(--logo);
+  -webkit-mask: url('./assets/honberg-logo.png') center / contain no-repeat;
+  mask: url('./assets/honberg-logo.png') center / contain no-repeat;
+}
+
+.markeText {
+  display: flex;
+  flex-direction: column;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--border);
 }
 
 .titel {
@@ -160,4 +179,44 @@
   .menue button.neu {
     margin-inline: 0.5rem 0;
   }
+}
+
+/* Schiebeschalter Tag/Nacht */
+
+.design {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 2.1rem 2.1rem;
+  align-items: center;
+  height: 40px;
+  padding: 0 3px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+
+.design > span:not(.schieber) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+
+.design > span[data-aktiv='ja'] {
+  color: var(--accent-text);
+}
+
+.schieber {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: 2.1rem;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: transform var(--dur-kurz) var(--ease);
+}
+
+.design[aria-checked='true'] .schieber {
+  transform: translateX(2.1rem);
 }

@@ -16,8 +16,10 @@
   --inversion-strong: #e5534b;
   --korrekt: #63dca0;
   --korrekt-bg: #15342a;
+  --korrekt-text: #08140e;
   --warn: #ffc65c;
   --focus: #ffd866;
+  --logo: #ffffff;
 
   --radius: 14px;
   --radius-sm: 9px;
@@ -31,6 +33,31 @@
 
   /* Beamer: Grundschrift wächst mit der Breite, bleibt aber auf dem Handy gut lesbar. */
   font-size: clamp(15px, 0.55vw + 9.5px, 20px);
+}
+
+/* Tagmodus, per Schalter im Kopf. Voreinstellung ist die Nacht. */
+:root[data-theme='hell'] {
+  color-scheme: light;
+
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f4f6f9;
+  --surface-3: #e7ebf1;
+  --border: #c9d1dc;
+  --text: #17202b;
+  --text-muted: #4d5a69;
+  --accent: #0a5fb0;
+  --accent-text: #ffffff;
+  --inversion: #a61b1b;
+  --inversion-bg: #fdeaea;
+  --inversion-strong: #c0322b;
+  --korrekt: #0c7045;
+  --korrekt-bg: #e2f4ea;
+  --korrekt-text: #ffffff;
+  --warn: #855100;
+  --focus: #b45309;
+  --logo: #1e2a33;
+  --shadow: 0 10px 30px rgb(20 30 45 / 18%);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -14,7 +14,9 @@ const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lies = (...teile) => readFileSync(path.join(wurzel, ...teile), 'utf-8');
 
 // radar.ts als JavaScript ohne export-Schlüsselwörter (Funktionen und Konstanten stehen dann direkt im Code-Knoten)
-const radarJs = transformSync(lies('src', 'gemeinsam', 'radar.ts'), { loader: 'ts', format: 'esm' })
+// Die Code-Knoten kennen keine Importe: Das Logo aus logo.ts steht direkt davor.
+const fachlogik = lies('src', 'gemeinsam', 'logo.ts') + lies('src', 'gemeinsam', 'radar.ts').replace(/^import \{ LOGO_BERICHT \} from '\.\/logo\.ts';\r?\n/m, '');
+const radarJs = transformSync(fachlogik, { loader: 'ts', format: 'esm' })
   .code.replace(/^export\s+(?=(const|function|let)\b)/gm, '')
   .replace(/^export\s*\{[^}]*\};?\s*$/gm, '');
 const helfer = lies('n8n', 'code', '_helfer.js');

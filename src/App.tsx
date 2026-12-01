@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { n8nStatus, systemStatus, type N8nStatus } from './api/client';
 import { Dashboard } from './dashboard/Dashboard';
 import { Glossar } from './dashboard/Glossar';
+import { DesignSchalter } from './DesignSchalter';
 import styles from './App.module.css';
 
 type Ansicht = 'radar' | 'begriffe';
@@ -34,8 +35,11 @@ export default function App() {
     <div className={styles.app}>
       <header className={styles.kopf}>
         <div className={styles.marke}>
-          <h1 className={styles.titel}>Honberg Insight</h1>
-          <span className={styles.untertitel}>Honberg Motors · Cockpit- und HMI-Design</span>
+          <span className={styles.logo} role="img" aria-label="Honberg Motors AG" />
+          <div className={styles.markeText}>
+            <h1 className={styles.titel}>Honberg Insight</h1>
+            <span className={styles.untertitel}>Cockpit- und HMI-Design</span>
+          </div>
         </div>
         <nav className={styles.menue} aria-label="Hauptmenü">
           <button type="button" aria-current={ansicht === 'radar' ? 'page' : undefined} onClick={() => setAnsicht('radar')}>
@@ -70,6 +74,7 @@ export default function App() {
             ))}
           </span>
         </span>
+        <DesignSchalter />
       </header>
       <main className={styles.haupt}>
         {/* Die Auswertung bleibt eingebunden, damit ein laufender Lauf beim Wechsel zu den Fachbegriffen nicht verloren geht. */}

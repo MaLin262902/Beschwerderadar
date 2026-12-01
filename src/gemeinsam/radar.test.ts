@@ -297,7 +297,7 @@ describe('Probleme', () => {
     const alle = buendel.map((b) => ({ buendelId: b.id, entscheidung: 'bestaetigt' }));
     expect(pruefeEntscheidungen(buendel, alle, F).ok).toBe(true);
     expect(pruefeEntscheidungen(buendel, [...alle, { buendelId: 'buendel-1', entscheidung: 'verworfen' }], F).ok).toBe(false);
-    expect(pruefeEntscheidungen(buendel, alle.map((e) => ({ ...e, kategorie: 'Erfunden' })), F).ok).toBe(false);
+    expect(pruefeEntscheidungen(buendel, alle.map((e) => ({ ...e, kategorie: 'x' })), F).ok).toBe(false); // zu kurz
     expect(pruefeEntscheidungen(buendel, alle.map((e) => ({ ...e, kategorie: AUSSERHALB })), F).ok).toBe(false);
   });
 
@@ -305,6 +305,21 @@ describe('Probleme', () => {
     const mitVorschlag = bildeBuendel([beschwerde(1)], [einordnung(1, 'Hupe still', 'Hupe', true, { vonKi: true })]);
     expect(mitVorschlag[0].vonKi).toBe(true);
     expect(pruefeEntscheidungen(mitVorschlag, [{ buendelId: 'buendel-1', entscheidung: 'bestaetigt', kategorie: 'Hupe' }], F).ok).toBe(true);
+  });
+
+  it('übernimmt ein bei der Freigabe neu angelegtes Problemfeld und führt andere Schreibweisen zusammen', () => {
+    const p = pruefeEntscheidungen(buendel, [
+      { buendelId: 'buendel-1', entscheidung: 'bestaetigt', kategorie: '  Klima   und Heizung ' },
+      { buendelId: 'buendel-2', entscheidung: 'bestaetigt', kategorie: 'klima und heizung' },
+      { buendelId: 'buendel-3', entscheidung: 'bestaetigt', kategorie: F[0].toUpperCase() },
+    ], F);
+    if (!p.ok) throw new Error(p.fehler);
+    expect(p.entscheidungen.map((e) => e.kategorie)).toEqual(['Klima und Heizung', 'Klima und Heizung', F[0]]);
+    expect(entscheide(buendel, p.entscheidungen, '2026-12-01T10:00:00.000Z')[0]).toMatchObject({ kategorie: 'Klima und Heizung', kategorieGeaendert: true });
+    const z = pruefeZuordnungen(buendel, bildeAusgeschlossene(beschwerden, einordnungen), p.entscheidungen, F, [
+      { odiNumber: 5, ziel: { neu: { label: 'Neues Problem', kategorie: 'Klima und Heizung' } } },
+    ]);
+    expect(z.ok).toBe(true);
   });
 
   it('protokolliert Korrekturen und nimmt nur bestätigte Probleme in den Bericht', () => {
@@ -329,6 +344,8 @@ describe('Probleme', () => {
     expect(protokoll.bericht).not.toContain('Kamera ohne Bild'); // verworfen
     expect(protokoll.bericht).toContain('vom Nutzer geändert');
     expect(protokoll.bericht).toContain('Cockpit- und HMI-Design');
+    expect(protokoll.bericht).toContain('alt="Honberg Motors AG"');
+    expect(protokoll.bericht).toContain('src="data:image/png;base64,');
     expect(protokoll.bericht).toContain('Problemfeld');
     expect(protokoll.bericht).not.toContain('Kategorie');
     expect(protokoll.bericht).toContain('Türschloss defekt'); // außerhalb unseres Bereichs
@@ -358,7 +375,7 @@ describe('Zuordnung ausgeschlossener Beschwerden', () => {
     expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { buendelId: 'buendel-9' } }]).ok).toBe(false);
     expect(pruefeZuordnungen(buendel, ausgeschlossen, [{ buendelId: 'buendel-1', entscheidung: 'verworfen' }], F, [{ odiNumber: 2, ziel: { buendelId: 'buendel-1' } }]).ok).toBe(false);
     expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { neu: { label: 'x', kategorie: F[2] } } }]).ok).toBe(false);
-    expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { neu: { label: 'Neues Problem', kategorie: 'Erfunden' } } }]).ok).toBe(false);
+    expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { neu: { label: 'Neues Problem', kategorie: AUSSERHALB } } }]).ok).toBe(false);
     expect(pruefeZuordnungen(buendel, ausgeschlossen, entscheidungen, F, [{ odiNumber: 2, ziel: { buendelId: 'buendel-1' } }, { odiNumber: 2, ziel: { buendelId: 'buendel-1' } }]).ok).toBe(false);
   });
 
@@ -434,7 +451,8 @@ describe('Bericht', () => {
     const e = entscheide(b, [{ buendelId: 'buendel-1', entscheidung: 'bestaetigt' }], '2026-11-10T10:00:00.000Z');
     const html = erstelleProtokollFuerTest(e);
     expect(html).not.toContain('<script>');
-    expect(html).not.toContain('<img');
+    expect(html.match(/<img/g)).toHaveLength(1); // nur das Logo
+    expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('<b>fett');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;');
     expect(html).toContain('NHTSA 1');

@@ -2,8 +2,9 @@
  * Fachlogik von Honberg Insight: Beschwerden normalisieren, Antworten der KI prüfen, Probleme bilden, Bericht schreiben.
  * Diese Datei ist die einzige Quelle: Die Tests prüfen sie direkt, der Generator (scripts/baue-workflow.mjs) bettet sie
  * in die Code-Knoten von n8n ein, und die Skripte für den Messmodus benutzen sie ebenfalls. Deshalb nur reine Funktionen
- * ohne Importe außer Typen.
+ * ohne Importe außer Typen und dem Logo (der Generator fügt logo.ts davor ein).
  */
+import { LOGO_BERICHT } from './logo.ts';
 import type {
   Ausgeschlossen,
   Beschwerde,
@@ -531,6 +532,17 @@ export function erlaubteKategorien(buendel: Buendel[], felder: string[]): string
   return liste;
 }
 
+/**
+ * Das Problemfeld, das der Nutzer bei der Freigabe gewählt hat: ein vorhandenes oder ein neu angelegtes mit gültigem Namen.
+ * Schreibweisen eines vorhandenen Felds werden auf dieses zurückgeführt. Null, wenn der Name nicht brauchbar ist.
+ */
+export function gewaehltesFeld(name: unknown, erlaubt: string[]): string | null {
+  const p = pruefeProblemfelder([name]);
+  if (!p.ok) return null;
+  const neu = p.problemfelder[0];
+  return erlaubt.find((f) => labelSchluessel(f) === labelSchluessel(neu)) ?? neu;
+}
+
 /** Prüft die Entscheidungen des Nutzers: jedes Problem genau einmal, gültiges Problemfeld bei Änderung. */
 export function pruefeEntscheidungen(
   buendel: Buendel[],
@@ -544,10 +556,13 @@ export function pruefeEntscheidungen(
     if (!e || typeof e.buendelId !== 'string' || (e.entscheidung !== 'bestaetigt' && e.entscheidung !== 'verworfen')) {
       return { ok: false, fehler: `Ungültige Entscheidung: ${JSON.stringify(e)}` };
     }
-    if (e.kategorie !== undefined && !erlaubt.includes(e.kategorie as string)) {
-      return { ok: false, fehler: `Ungültiges Problemfeld: ${JSON.stringify(e.kategorie)}` };
+    let kategorie: string | null = null;
+    if (e.kategorie !== undefined) {
+      kategorie = gewaehltesFeld(e.kategorie, erlaubt);
+      if (!kategorie) return { ok: false, fehler: `Ungültiges Problemfeld: ${JSON.stringify(e.kategorie)}` };
+      if (!erlaubt.includes(kategorie)) erlaubt.push(kategorie);
     }
-    liste.push({ buendelId: e.buendelId, entscheidung: e.entscheidung, ...(e.kategorie ? { kategorie: e.kategorie as string } : {}) });
+    liste.push({ buendelId: e.buendelId, entscheidung: e.entscheidung, ...(kategorie ? { kategorie } : {}) });
   }
   const ids = new Set(buendel.map((b) => b.id));
   const gesehen = new Set<string>();
@@ -574,7 +589,9 @@ export function pruefeZuordnungen(
 ): { ok: true; zuordnungen: Zuordnung[] } | { ok: false; fehler: string } {
   if (zuordnungen === undefined || zuordnungen === null) return { ok: true, zuordnungen: [] };
   if (!Array.isArray(zuordnungen)) return { ok: false, fehler: 'zuordnungen ist keine Liste' };
+  // Auch Problemfelder, die der Nutzer bei einer Entscheidung neu angelegt hat, stehen für neue Probleme zur Wahl.
   const erlaubt = erlaubteKategorien(buendel, felder);
+  for (const e of entscheidungen) if (e.kategorie && !erlaubt.includes(e.kategorie)) erlaubt.push(e.kategorie);
   const bekannt = new Set(ausgeschlossen.map((a) => a.odiNumber));
   const gesehen = new Set<number>();
   const liste: Zuordnung[] = [];
@@ -594,8 +611,10 @@ export function pruefeZuordnungen(
       const n = ziel.neu as Record<string, unknown>;
       const label = typeof n.label === 'string' ? n.label.replace(/\s+/g, ' ').trim() : '';
       if (label.length < 3 || label.length > 80) return { ok: false, fehler: 'Ein neues Problem braucht einen Namen mit 3 bis 80 Zeichen.' };
-      if (typeof n.kategorie !== 'string' || !erlaubt.includes(n.kategorie)) return { ok: false, fehler: `Ungültiges Problemfeld für das neue Problem "${label}".` };
-      liste.push({ odiNumber: z.odiNumber, ziel: { neu: { label, kategorie: n.kategorie } } });
+      const kategorie = gewaehltesFeld(n.kategorie, erlaubt);
+      if (!kategorie) return { ok: false, fehler: `Ungültiges Problemfeld für das neue Problem "${label}".` };
+      if (!erlaubt.includes(kategorie)) erlaubt.push(kategorie);
+      liste.push({ odiNumber: z.odiNumber, ziel: { neu: { label, kategorie } } });
     } else {
       return { ok: false, fehler: `Beschwerde ${z.odiNumber} hat kein gültiges Ziel.` };
     }
@@ -679,6 +698,8 @@ const BERICHT_CSS = `
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px; font: 14px/1.5 Arial, Helvetica, sans-serif; color: #1c2430; background: #fff; }
   .seite { max-width: 820px; margin: 0 auto; }
+  .logozeile { margin-bottom: 14px; }
+  .logo { display: block; width: 160px; height: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .kopf { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #1f4e79; padding-bottom: 10px; margin-bottom: 18px; }
   .firma { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #5a6675; }
   h1 { margin: 2px 0 0; font-size: 24px; color: #1f4e79; }
@@ -776,6 +797,7 @@ export function erstelleBericht(p: Omit<Protokoll, 'bericht'>): string {
   return `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><title>Honberg Insight ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</title><style>${BERICHT_CSS}</style></head>
 <body><div class="seite">
+<div class="logozeile"><img class="logo" src="${LOGO_BERICHT}" alt="Honberg Motors AG" width="160" height="35"></div>
 <div class="kopf"><div><div class="firma">Honberg Motors · Cockpit- und HMI-Design</div><h1>Honberg Insight: ${esc(f.make)} ${esc(f.model)} ${f.modelYear}</h1></div><div class="datum">Erstellt am ${esc(datumDe(p.erstellt))}<br>Lauf ${esc(p.runId)}</div></div>
 <p>Auswertung von Fahrerbeschwerden zu Cockpit und Bedienung. Grundlage sind öffentliche Beschwerden der US-Behörde NHTSA, die hier stellvertretend für interne Kundentickets stehen.</p>
 ${cache ? `<div class="hinweis"><strong>Zwischengespeicherte Daten vom ${esc(datumDe(p.quelle.abgerufenAm))}.</strong> Die NHTSA war beim Abruf nicht erreichbar.</div>` : `<p class="meta">Daten aktuell bei der NHTSA abgerufen am ${esc(datumDe(p.quelle.abgerufenAm))}.</p>`}
