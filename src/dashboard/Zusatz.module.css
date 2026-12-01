@@ -408,6 +408,18 @@
   border-color: var(--inversion-strong);
 }
 
+.knopfBestaetigen[aria-pressed='true'] {
+  background: var(--korrekt);
+  border-color: var(--korrekt);
+  color: var(--korrekt-text);
+}
+
+.knopfVerwerfen[aria-pressed='true'] {
+  background: var(--inversion-strong);
+  border-color: var(--inversion-strong);
+  color: #fff;
+}
+
 .knopfBestaetigen:disabled,
 .knopfVerwerfen:disabled {
   opacity: 0.5;
@@ -749,146 +761,6 @@ button.rueckrufSymbol {
   background: var(--korrekt-bg);
   font-size: 0.9rem;
   font-weight: 600;
-}
-
-/* Karte eines Problems: gewähltes Problemfeld und Ergebnis der Entscheidung */
-
-.feldZeile {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.6rem;
-}
-
-.feldZeile > span:first-child {
-  color: var(--text-muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.ergebnis {
-  padding: 0.55rem 0.9rem;
-  border: 2px solid var(--korrekt);
-  border-radius: var(--radius-sm);
-  background: var(--korrekt-bg);
-  font-weight: 700;
-}
-
-.ergebnis[data-wert='verworfen'] {
-  border-color: var(--inversion-strong);
-  background: var(--inversion-bg);
-}
-
-/* Fenster zum Bestätigen und Verwerfen */
-
-.dialogProblem {
-  font-weight: 700;
-}
-
-.wahlListe {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.wahlListe label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.65rem;
-  min-height: 44px;
-  padding: 0.45rem 0.75rem;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  cursor: pointer;
-}
-
-.wahlListe label:hover {
-  border-color: var(--accent);
-}
-
-.wahlListe label[data-gewaehlt='ja'] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
-}
-
-.wahlListe input,
-.haken input {
-  width: 1.15rem;
-  height: 1.15rem;
-  margin: 0;
-  flex: none;
-  accent-color: var(--accent);
-}
-
-.haken {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 36px;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.dazu {
-  display: block;
-}
-
-.dazu > summary {
-  padding: 0.4rem 0;
-  font-weight: 700;
-}
-
-.dazu .wahlListe {
-  margin-top: 0.5rem;
-}
-
-.knopfBestaetigenVoll,
-.knopfVerwerfenVoll {
-  min-height: 44px;
-  padding: 0.55rem 1.3rem;
-  border: 2px solid transparent;
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-}
-
-.knopfBestaetigenVoll {
-  background: var(--korrekt);
-  color: var(--korrekt-text);
-}
-
-.knopfVerwerfenVoll {
-  background: var(--inversion-strong);
-  color: #fff;
-}
-
-.knopfBestaetigenVoll:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Rückmeldung nach jeder Entscheidung, unten in der Mitte */
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 1.25rem;
-  z-index: 40;
-  width: max-content;
-  max-width: min(40rem, calc(100vw - 32px));
-  transform: translateX(-50%);
-  padding: 0.75rem 1.1rem;
-  border: 2px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--surface-3);
-  box-shadow: var(--shadow);
-  font-weight: 600;
-  visibility: hidden;
-}
-
-.toast[data-sichtbar='ja'] {
-  visibility: visible;
 }
 
 /* Die Knöpfe eines Fensters bleiben immer sichtbar, auch wenn der Inhalt höher als der Bildschirm ist. */

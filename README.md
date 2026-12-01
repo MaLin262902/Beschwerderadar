@@ -39,8 +39,8 @@ flowchart LR
    prüft, dass sie zum Problem gehören. Außerdem schlägt Gemini mögliche Rückrufe aus der abgerufenen Liste vor; Nummern, die dort nicht stehen,
    werden verworfen. Im Dashboard steht hinter jedem Satz ein kleines Quellen-Symbol: Darüberfahren nennt die NHTSA-Nummern, ein Klick markiert alle diese Beschwerden in den Originaltexten. Das Gleiche macht ein Klick auf „mit Unfall oder Verletzten“ für die betroffenen Beschwerden. Das Rückruf-Symbol ist ein Vorschlag der KI und
    verlinkt zum offiziellen Rückrufportal der NHTSA. Eine unbrauchbare Antwort bricht den Lauf nicht ab: Das Problem bleibt dann ohne Zusammenfassung.
-5. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt oder verwirft der Nutzer jedes Problem in einem eigenen Fenster und kann dabei das
-   Problemfeld ändern oder neu anlegen. Beschwerden **außerhalb unseres Bereichs** stehen unten in einer eigenen Karte; was doch dazugehört, lässt sich einem Problem zuordnen
+5. **Freigabe:** Der Workflow wartet. Im Dashboard bestätigt der Nutzer jedes Problem (zweiter Klick nimmt es zurück), ändert das Problemfeld oder
+   verwirft es. Beschwerden **außerhalb unseres Bereichs** stehen unten in einer eigenen Karte; was doch dazugehört, lässt sich einem Problem zuordnen
    oder in einem neuen Problem sammeln und zählt dann im Bericht mit.
 6. **Bericht:** Nur freigegebene Probleme kommen in den Bericht (HTML-Dokument, im Dashboard angezeigt, druck- und als PDF speicherbar). Das Protokoll enthält
    alle Probleme, die Einordnung jeder Beschwerde, die Zuordnungen und die Korrekturen des Nutzers.
@@ -104,8 +104,6 @@ Im Menü oben steht außerdem das Verzeichnis der **Fachbegriffe** (FSD, ADAS, H
 - Im Kopf: das Logo der Honberg Motors AG und rechts der Schiebeschalter für **Tag und Nacht** (Voreinstellung Nacht, je Browser gemerkt).
 - Die gefundenen Probleme liegen in einer eingeklappten Leiste. Sie pulsiert, sobald geprüft werden kann; ein Klick klappt alle aus.
 - Rückruf-Vorschläge öffnen per Klick. Rückrufe und „Außerhalb unseres Bereichs“ sind am Ende eingeklappt.
-- **Bestätigen** öffnet ein Fenster: Problemfeld prüfen, ändern oder neu anlegen (auf Wunsch auch für künftige Auswertungen), passende Beschwerden
-  von außerhalb dazunehmen, dann „Jetzt bestätigen“. **Verwerfen** fragt kurz nach. Jede Entscheidung wird unten kurz bestätigt und lässt sich ändern oder zurücknehmen.
 - **„Freigabe abschließen“** springt zum nächsten offenen Problem, bis alle entschieden sind.
 - **Fachbegriffe** zeigt ohne Suchwort nur Begriffe, die in der aktuellen Auswertung vorkommen. Die Suche dort geht immer über alle gespeicherten Begriffe, auch vor der ersten Auswertung.
 
@@ -159,7 +157,7 @@ npm run tunnel
 2. Die sechs Schritte laufen live durch, im **Systemfenster** steht, was gerade passiert (Anfragen und Antworten von Gemini unter „Details“).
    Parallel ist im n8n-Editor der Workflow zu sehen (unter *Executions* der Lauf).
 3. Die **Problemliste** ansehen: Zusammenfassung mit Quellen beim Darüberfahren, Rückruf-Hinweis, aufklappbare Originaltexte.
-4. Probleme bestätigen oder verwerfen, bei einem im Fenster das Problemfeld ändern, unten eine Beschwerde „außerhalb unseres Bereichs“ zuordnen, dann **„Freigabe abschließen“**.
+4. Probleme bestätigen oder verwerfen, bei einem das Problemfeld ändern, unten eine Beschwerde „außerhalb unseres Bereichs“ zuordnen, dann **„Freigabe abschließen“**.
 5. **Bericht und Protokoll** ansehen. Die Dateien liegen in `protokolle/`.
 
 ## Messmodus für die Kosten-Nutzen-Rechnung

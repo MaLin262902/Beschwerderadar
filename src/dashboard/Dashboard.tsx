@@ -6,7 +6,6 @@ import { AbrufLeiste } from './AbrufLeiste';
 import { AusgeschlosseneKarte, type NeuesBuendel } from './AusgeschlosseneKarte';
 import { BerichtAnsicht } from './BerichtAnsicht';
 import { BuendelKarte, type BuendelEntscheidung } from './BuendelKarte';
-import { EntscheidungDialog, type Bestaetigung, type FeldWahl } from './EntscheidungDialog';
 import { Fortschritt } from './Fortschritt';
 import { RueckrufKarte } from './RueckrufKarte';
 import { Systemfenster } from './Systemfenster';
@@ -44,31 +43,12 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
   const [ausOffen, setAusOffen] = useState(false);
   // Das Problem, zu dem „Freigabe abschließen“ zuletzt gesprungen ist
   const [hervor, setHervor] = useState<string | null>(null);
-  // Das offene Fenster zum Bestätigen oder Verwerfen, und die kurze Rückmeldung unten
-  const [fenster, setFenster] = useState<{ id: string; art: Entscheidungswert } | null>(null);
-  const [meldung, setMeldung] = useState<{ text: string; nr: number } | null>(null);
-  const melde = (text: string) => setMeldung((m) => ({ text, nr: (m?.nr ?? 0) + 1 }));
-  useEffect(() => {
-    if (!meldung) return;
-    const id = window.setTimeout(() => setMeldung(null), 6000);
-    return () => window.clearTimeout(id);
-  }, [meldung]);
 
   const buendel = lauf?.buendel ?? [];
   const ausgeschlossen = lauf?.ausgeschlossen ?? [];
   // Nach der Freigabe stehen hier nur noch die Beschwerden, die außerhalb geblieben sind.
   const ausListe = lauf?.protokoll ? lauf.protokoll.ausgeschlossen : ausgeschlossen;
-  // Wählbare Problemfelder: die des Laufs, bei der Freigabe neu angelegte und die aus den Einstellungen
-  const laufFelder = useMemo(() => erlaubteKategorien(buendel, lauf?.einstellungen.problemfelder ?? []), [buendel, lauf?.einstellungen.problemfelder]);
-  const gemerkt = auswahl.einstellungen.problemfelder;
-  const wahlFelder: FeldWahl[] = [];
-  const nimm = (name: string, herkunft?: string) => {
-    if (!wahlFelder.some((f) => labelSchluessel(f.name) === labelSchluessel(name))) wahlFelder.push({ name, herkunft });
-  };
-  laufFelder.forEach((name) => nimm(name));
-  [...Object.values(stand).map((s) => s.kategorie), ...neueBuendel.map((n) => n.kategorie)].forEach((name) => name && nimm(name, 'neu angelegt'));
-  gemerkt.forEach((name) => nimm(name, 'aus Ihren Einstellungen'));
-  const felder = wahlFelder.map((f) => f.name);
+  const felder = useMemo(() => erlaubteKategorien(buendel, lauf?.einstellungen.problemfelder ?? []), [buendel, lauf?.einstellungen.problemfelder]);
   const offen = buendel.filter((b) => !stand[b.id]?.entscheidung).length;
   const gesperrt = !lauf?.warteAufFreigabe || sendet;
   const laeuft = !!lauf && !lauf.fehler && lauf.schritte.bericht !== 'fertig';
@@ -109,8 +89,6 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
     setListeOffen(false);
     setAusOffen(false);
     setHervor(null);
-    setFenster(null);
-    setMeldung(null);
   };
 
   neuRef.current = () => {
@@ -124,43 +102,6 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
     window.scrollTo({ top: 0 });
     return true;
   };
-
-  const nummerVon = (id: string) => buendel.findIndex((b) => b.id === id) + 1;
-  const zielName = (ziel: string) => (ziel.startsWith('neu:') ? neueBuendel.find((n) => `neu:${n.key}` === ziel)?.label : buendel.find((b) => b.id === ziel)?.label) ?? '';
-  const nochOffen = (ohne: string) => {
-    const n = buendel.filter((b) => b.id !== ohne && !stand[b.id]?.entscheidung).length;
-    return n > 0 ? `Noch ${n} offen.` : 'Alle sind entschieden: Jetzt „Freigabe abschließen“.';
-  };
-  /** Nimmt alle Zuordnungen zu einem Problem weg und setzt auf Wunsch neue. */
-  const ordneNeu = (id: string, odis: number[]) =>
-    setZuordnung((z) => {
-      const kopie = Object.fromEntries(Object.entries(z).filter(([, ziel]) => ziel !== id)) as Record<number, string>;
-      for (const odi of odis) kopie[odi] = id;
-      return kopie;
-    });
-
-  const bestaetige = (id: string, { kategorie, zugeordnet, merken }: Bestaetigung) => {
-    setStand((s) => ({ ...s, [id]: { entscheidung: 'bestaetigt', kategorie } }));
-    ordneNeu(id, zugeordnet);
-    if (merken) aendere({ ...auswahl, einstellungen: { ...auswahl.einstellungen, problemfelder: [...gemerkt, kategorie] } });
-    const dazu = zugeordnet.length > 0 ? `, ${zugeordnet.length} ${zugeordnet.length === 1 ? 'Beschwerde' : 'Beschwerden'} dazugenommen` : '';
-    melde(`✓ Problem ${nummerVon(id)} bestätigt${dazu}${merken ? ', Problemfeld für künftige Auswertungen gespeichert' : ''}. ${nochOffen(id)}`);
-    setFenster(null);
-  };
-
-  const verwerfe = (id: string) => {
-    setStand((s) => ({ ...s, [id]: { entscheidung: 'verworfen' } }));
-    ordneNeu(id, []);
-    melde(`✕ Problem ${nummerVon(id)} verworfen. ${nochOffen(id)}`);
-    setFenster(null);
-  };
-
-  const nimmZurueck = (id: string) => {
-    setStand((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)));
-    melde(`Entscheidung zu Problem ${nummerVon(id)} zurückgenommen.`);
-  };
-
-  const imFenster = fenster ? buendel.find((b) => b.id === fenster.id) : undefined;
 
   /** Scrollt zu einem Element, sobald es (nach dem Aufklappen) sichtbar ist. */
   const springe = (id: string) =>
@@ -192,7 +133,6 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
     const key = vorhanden?.key ?? `n${neueBuendel.length + 1}`;
     if (!vorhanden) setNeueBuendel([...neueBuendel, { key, label, kategorie }]);
     setZuordnung((z) => ({ ...z, [odi]: `neu:${key}` }));
-    melde(`✓ NHTSA ${odi} zum neuen Problem „${label}“ zugeordnet.`);
   };
 
   const abschliessen = async () => {
@@ -250,7 +190,6 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
         onAbrufen={abrufen}
         offen={leisteOffen}
         fertig={durchlaufFertig}
-        genutzteFelder={lauf?.einstellungen.problemfelder.length}
         onOffen={setLeisteOffen}
       />
 
@@ -347,11 +286,11 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
                     nummer={i + 1}
                     stand={stand[b.id] ?? endgueltig(b.id)}
                     gesperrt={gesperrt}
+                    felder={felder}
                     rueckrufe={lauf?.rueckrufe ?? []}
                     zugeordnet={ausgeschlossen.filter((a) => zuordnung[a.odiNumber] === b.id)}
-                    onBestaetigen={() => setFenster({ id: b.id, art: 'bestaetigt' })}
-                    onVerwerfen={() => setFenster({ id: b.id, art: 'verworfen' })}
-                    onZuruecknehmen={() => nimmZurueck(b.id)}
+                    onEntscheiden={(wert) => setStand((s) => ({ ...s, [b.id]: { ...s[b.id], entscheidung: wert } }))}
+                    onKategorie={(k) => setStand((s) => ({ ...s, [b.id]: { ...s[b.id], kategorie: k } }))}
                     hervor={hervor === b.id && !stand[b.id]?.entscheidung}
                   />
                 ))}
@@ -407,15 +346,14 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
               zuordnung={zuordnung}
               felder={felder}
               gesperrt={gesperrt}
-              onZuordnen={(odi, ziel) => {
+              onZuordnen={(odi, ziel) =>
                 setZuordnung((z) => {
                   const kopie = { ...z };
                   if (ziel) kopie[odi] = ziel;
                   else delete kopie[odi];
                   return kopie;
-                });
-                melde(ziel ? `✓ NHTSA ${odi} zugeordnet zu „${zielName(ziel)}“.` : `Zuordnung von NHTSA ${odi} aufgehoben.`);
-              }}
+                })
+              }
               onNeuesBuendel={legeNeuesBuendelAn}
               offen={ausOffen}
               onOffen={setAusOffen}
@@ -423,27 +361,6 @@ export function Dashboard({ neuRef, onTexte, onFertig }: Props) {
           )}
         </>
       )}
-
-      {fenster && imFenster && !gesperrt && (
-        <EntscheidungDialog
-          key={`${fenster.id}-${fenster.art}`}
-          buendel={imFenster}
-          nummer={nummerVon(imFenster.id)}
-          art={fenster.art}
-          kategorie={stand[imFenster.id]?.kategorie ?? imFenster.kategorie}
-          felder={wahlFelder}
-          gemerkt={gemerkt}
-          ausgeschlossen={ausgeschlossen}
-          zuordnung={zuordnung}
-          zielName={zielName}
-          onBestaetigen={(b) => bestaetige(imFenster.id, b)}
-          onVerwerfen={() => verwerfe(imFenster.id)}
-          onSchliessen={() => setFenster(null)}
-        />
-      )}
-      <div className={zusatz.toast} role="status" data-sichtbar={meldung ? 'ja' : undefined}>
-        {meldung?.text}
-      </div>
     </div>
   );
 }

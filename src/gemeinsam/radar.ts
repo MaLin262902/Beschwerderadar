@@ -532,17 +532,6 @@ export function erlaubteKategorien(buendel: Buendel[], felder: string[]): string
   return liste;
 }
 
-/**
- * Das Problemfeld, das der Nutzer bei der Freigabe gewählt hat: ein vorhandenes oder ein neu angelegtes mit gültigem Namen.
- * Schreibweisen eines vorhandenen Felds werden auf dieses zurückgeführt. Null, wenn der Name nicht brauchbar ist.
- */
-export function gewaehltesFeld(name: unknown, erlaubt: string[]): string | null {
-  const p = pruefeProblemfelder([name]);
-  if (!p.ok) return null;
-  const neu = p.problemfelder[0];
-  return erlaubt.find((f) => labelSchluessel(f) === labelSchluessel(neu)) ?? neu;
-}
-
 /** Prüft die Entscheidungen des Nutzers: jedes Problem genau einmal, gültiges Problemfeld bei Änderung. */
 export function pruefeEntscheidungen(
   buendel: Buendel[],
@@ -556,13 +545,10 @@ export function pruefeEntscheidungen(
     if (!e || typeof e.buendelId !== 'string' || (e.entscheidung !== 'bestaetigt' && e.entscheidung !== 'verworfen')) {
       return { ok: false, fehler: `Ungültige Entscheidung: ${JSON.stringify(e)}` };
     }
-    let kategorie: string | null = null;
-    if (e.kategorie !== undefined) {
-      kategorie = gewaehltesFeld(e.kategorie, erlaubt);
-      if (!kategorie) return { ok: false, fehler: `Ungültiges Problemfeld: ${JSON.stringify(e.kategorie)}` };
-      if (!erlaubt.includes(kategorie)) erlaubt.push(kategorie);
+    if (e.kategorie !== undefined && !erlaubt.includes(e.kategorie as string)) {
+      return { ok: false, fehler: `Ungültiges Problemfeld: ${JSON.stringify(e.kategorie)}` };
     }
-    liste.push({ buendelId: e.buendelId, entscheidung: e.entscheidung, ...(kategorie ? { kategorie } : {}) });
+    liste.push({ buendelId: e.buendelId, entscheidung: e.entscheidung, ...(e.kategorie ? { kategorie: e.kategorie as string } : {}) });
   }
   const ids = new Set(buendel.map((b) => b.id));
   const gesehen = new Set<string>();
@@ -589,9 +575,7 @@ export function pruefeZuordnungen(
 ): { ok: true; zuordnungen: Zuordnung[] } | { ok: false; fehler: string } {
   if (zuordnungen === undefined || zuordnungen === null) return { ok: true, zuordnungen: [] };
   if (!Array.isArray(zuordnungen)) return { ok: false, fehler: 'zuordnungen ist keine Liste' };
-  // Auch Problemfelder, die der Nutzer bei einer Entscheidung neu angelegt hat, stehen für neue Probleme zur Wahl.
   const erlaubt = erlaubteKategorien(buendel, felder);
-  for (const e of entscheidungen) if (e.kategorie && !erlaubt.includes(e.kategorie)) erlaubt.push(e.kategorie);
   const bekannt = new Set(ausgeschlossen.map((a) => a.odiNumber));
   const gesehen = new Set<number>();
   const liste: Zuordnung[] = [];
@@ -611,10 +595,8 @@ export function pruefeZuordnungen(
       const n = ziel.neu as Record<string, unknown>;
       const label = typeof n.label === 'string' ? n.label.replace(/\s+/g, ' ').trim() : '';
       if (label.length < 3 || label.length > 80) return { ok: false, fehler: 'Ein neues Problem braucht einen Namen mit 3 bis 80 Zeichen.' };
-      const kategorie = gewaehltesFeld(n.kategorie, erlaubt);
-      if (!kategorie) return { ok: false, fehler: `Ungültiges Problemfeld für das neue Problem "${label}".` };
-      if (!erlaubt.includes(kategorie)) erlaubt.push(kategorie);
-      liste.push({ odiNumber: z.odiNumber, ziel: { neu: { label, kategorie } } });
+      if (typeof n.kategorie !== 'string' || !erlaubt.includes(n.kategorie)) return { ok: false, fehler: `Ungültiges Problemfeld für das neue Problem "${label}".` };
+      liste.push({ odiNumber: z.odiNumber, ziel: { neu: { label, kategorie: n.kategorie } } });
     } else {
       return { ok: false, fehler: `Beschwerde ${z.odiNumber} hat kein gültiges Ziel.` };
     }

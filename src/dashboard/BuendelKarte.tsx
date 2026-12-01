@@ -16,15 +16,15 @@ interface Props {
   nummer: number;
   stand: BuendelEntscheidung;
   gesperrt: boolean;
+  /** Problemfelder, aus denen gewählt werden kann (eigene und von der KI vorgeschlagene) */
+  felder: string[];
   /** Offizielle Rückrufe des Fahrzeugs, um Vorschläge der KI mit Text und Link zu zeigen */
   rueckrufe: Rueckruf[];
   /** Beschwerden, die der Nutzer hier von Hand zugeordnet hat (noch nicht abgeschickt) */
   zugeordnet: Ausgeschlossen[];
-  /** Öffnet das Fenster zum Bestätigen (auch zum Ändern einer Bestätigung) */
-  onBestaetigen: () => void;
-  /** Öffnet die Rückfrage zum Verwerfen */
-  onVerwerfen: () => void;
-  onZuruecknehmen: () => void;
+  /** Zweiter Klick auf dieselbe Entscheidung nimmt sie zurück (wert ist dann undefined). */
+  onEntscheiden: (wert: Entscheidungswert | undefined) => void;
+  onKategorie: (kategorie: string) => void;
   /** Hierher wurde gesprungen, weil die Entscheidung noch fehlt. */
   hervor: boolean;
 }
@@ -87,7 +87,7 @@ function RueckrufHinweis({ buendel, rueckrufe }: { buendel: Buendel; rueckrufe: 
   );
 }
 
-export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, rueckrufe, zugeordnet, onBestaetigen, onVerwerfen, onZuruecknehmen, hervor }: Props) {
+export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, felder, rueckrufe, zugeordnet, onEntscheiden, onKategorie, hervor }: Props) {
   const kategorie = stand.kategorie ?? b.kategorie;
   const geaendert = kategorie !== b.kategorie;
   const kennung = `b-${b.id}`;
@@ -125,11 +125,21 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, rueckrufe, z
         )}
       </header>
 
-      <p className={zusatz.feldZeile}>
-        <span>Problemfeld</span>
-        <strong>{kategorie}</strong>
-        <span className={zusatz.markeKi}>{geaendert ? 'von Ihnen geändert' : b.vonKi ? 'neu von der KI vorgeschlagen' : 'Vorschlag der KI'}</span>
-      </p>
+      <label className={styles.kategorieFeld}>
+        <span>
+          Problemfeld{geaendert ? ' (geändert)' : ''}
+          {b.vonKi && !geaendert && <span className={zusatz.markeKi}>neu von der KI vorgeschlagen</span>}
+        </span>
+        <select value={kategorie} disabled={gesperrt} onChange={(e) => onKategorie(e.target.value)} data-geaendert={geaendert}>
+          {felder.map((k) => (
+            <option key={k} value={k}>
+              {k}
+              {k === b.kategorie ? ' (Vorschlag der KI)' : ''}
+            </option>
+          ))}
+        </select>
+        {b.vonKi && !geaendert && <span className={zusatz.leise}>Mit „Bestätigen“ übernehmen Sie das neue Problemfeld.</span>}
+      </label>
 
       <h4 className={styles.unterTitel}>Zusammenfassung (Deutsch, von der KI)</h4>
       {nutzeZusammenfassung ? (
@@ -217,35 +227,14 @@ export function BuendelKarte({ buendel: b, nummer, stand, gesperrt, rueckrufe, z
         </ul>
       </details>
 
-      {(!gesperrt || stand.entscheidung) && (
-        <footer className={zusatz.entscheidung}>
-          {stand.entscheidung && (
-            <p className={zusatz.ergebnis} data-wert={stand.entscheidung}>
-              {stand.entscheidung === 'bestaetigt' ? '✓ Bestätigt: kommt in den Bericht' : '✕ Verworfen: kommt nicht in den Bericht'}
-            </p>
-          )}
-          {!gesperrt && !stand.entscheidung && (
-            <>
-              <button type="button" className={zusatz.knopfBestaetigen} onClick={onBestaetigen}>
-                Bestätigen …
-              </button>
-              <button type="button" className={zusatz.knopfVerwerfen} onClick={onVerwerfen}>
-                Verwerfen …
-              </button>
-            </>
-          )}
-          {!gesperrt && stand.entscheidung && (
-            <>
-              <button type="button" className={zusatz.knopfLeise} onClick={onBestaetigen}>
-                {stand.entscheidung === 'bestaetigt' ? 'Ändern' : 'Doch bestätigen'}
-              </button>
-              <button type="button" className={zusatz.knopfLeise} onClick={onZuruecknehmen}>
-                Zurücknehmen
-              </button>
-            </>
-          )}
-        </footer>
-      )}
+      <footer className={zusatz.entscheidung}>
+        <button type="button" className={zusatz.knopfBestaetigen} aria-pressed={stand.entscheidung === 'bestaetigt'} disabled={gesperrt} onClick={() => onEntscheiden(stand.entscheidung === 'bestaetigt' ? undefined : 'bestaetigt')}>
+          {stand.entscheidung === 'bestaetigt' ? '✓ Bestätigt' : 'Bestätigen'}
+        </button>
+        <button type="button" className={zusatz.knopfVerwerfen} aria-pressed={stand.entscheidung === 'verworfen'} disabled={gesperrt} onClick={() => onEntscheiden(stand.entscheidung === 'verworfen' ? undefined : 'verworfen')}>
+          {stand.entscheidung === 'verworfen' ? '✕ Verworfen' : 'Verwerfen'}
+        </button>
+      </footer>
     </article>
   );
 }
